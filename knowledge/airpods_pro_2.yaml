@@ -1284,10 +1284,11 @@ owner_indicator_catalogue:
       verdict_when_present: fake
       status: implemented
       note: >-
-        A 2026 copyright is invalid on any AirPods product except AirPods Max 2.
-        Corroborated independently by apple-identify, which dates AirPods Max 2
-        to 2026 and every other AirPods product to 2025 or earlier. Pro 2 is
-        bounded at 2025 by copyright_years.
+        A 2026 copyright is invalid on any AirPods product except AirPods Max 2
+        and AirPods 5 (the owner added AirPods 5 on 2026-11-26). Corroborated
+        independently by apple-identify, which dates both to 2026 and every
+        other AirPods product to 2025 or earlier. Pro 2 is bounded at 2025 by
+        copyright_years.
     - id: distinct_model_numbers_per_bud
       cited: 3
       verdict_when_present: real
