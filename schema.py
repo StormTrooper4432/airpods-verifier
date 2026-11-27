@@ -109,7 +109,12 @@ class VisionExtraction(BaseModel):
         )
     )
     extracted_serial_number: str | None = Field(
-        description="Serial number printed on the box or hardware. Null if not legible."
+        description=(
+            "Serial printed on the BOX LABEL - the sticker on the underside of the box, on the "
+            "line marked '(S) Serial No.'. Null if the box label is not photographed or not "
+            "legible. Never put a serial read from the case or an earbud here; those have their "
+            "own fields."
+        )
     )
     serial_case_lid: str | None = Field(
         description=(

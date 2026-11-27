@@ -418,6 +418,16 @@ so. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%),
 the 60% floor for a verdict is really 75% of what is obtainable — nothing is
 reweighted, because erring toward `INCONCLUSIVE` is the safe direction.
 
+**Until 2026-11-27 it could pass on a single photograph.** A case lid
+photographed alone came back with its serial in both the box field and the lid
+field, because the prompt defined the box field as "from the box label or the
+case", and the check called the copy a match. It never fired on the corpus, so
+no figure above moved, but a live examination could have been credited 4.0
+toward GENUINE with no box label in frame. Fixed in the rule (a serial counts
+only when its surface was photographed) and in the prompt (the box field is the
+box label only); the measurement is under the cross-match notes in the
+knowledge base.
+
 **The corpus is 20 posts, and it no longer exists.** Every number above rests on
 it. The photographs, the cached extractions in `results/` and the owner's
 reference photographs under `knowledge/real_*` were all local by design, and

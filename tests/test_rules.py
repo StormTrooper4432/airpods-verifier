@@ -61,7 +61,11 @@ GENUINE_USB_C = {
     "has_paper_pull_tabs": True,
     "shrinkwrap_has_pull_tab": None,
     "shrinkwrap_looks_shoddy": None,
-    "visible_panels": ["box_bottom_label"],
+    # Every surface whose serial is filled in above is in frame. Until
+    # 2026-11-27 this listed the box label alone while carrying lid and earbud
+    # serials - the exact inconsistency that let Serial Cross-Match pass on
+    # surfaces nobody photographed.
+    "visible_panels": ["box_bottom_label", "case_lid_underside", "earbud"],
     "font_kerning_irregularities": False,
     "visible_spelling_errors": [],
 }
@@ -496,8 +500,15 @@ class TestSerialFormatRule:
         assert status_of(report, "Serial Number Format") is EvidenceStatus.FAIL
 
     def test_missing_serial_is_unknown(self):
-        report = evaluate(make_extraction(extracted_serial_number=None))
+        report = evaluate(make_extraction(extracted_serial_number=None, serial_case_lid=None))
         assert status_of(report, "Serial Number Format") is EvidenceStatus.UNKNOWN
+
+    def test_a_lid_serial_alone_is_still_format_checked(self):
+        # The box field is box-label only since 2026-11-27; before that a lid
+        # serial landed in it, so the format check covered lid-only sets. It
+        # still does.
+        report = evaluate(make_extraction(extracted_serial_number=None, serial_case_lid="H7KQ2M9XW4"))
+        assert status_of(report, "Serial Number Format") is EvidenceStatus.PASS
 
     def test_pass_detail_warns_that_format_is_not_authenticity(self):
         # A cloned-but-valid serial is the exact scam this tool exists to catch,
@@ -843,8 +854,13 @@ class TestPanelAwareNextSteps:
         assert reshoots[0].count("could not") <= 1
 
     def test_no_open_checks_means_no_busywork(self):
+        # Every surface the cross-match needs is in frame. Without the lid, the
+        # request to photograph it is not busywork - it is the strongest check.
         report = evaluate(
-            make_extraction(visible_panels=["box_bottom_label", "box_back"]), GOOD_FONT
+            make_extraction(
+                visible_panels=["box_bottom_label", "box_back", "case_lid_underside", "earbud"]
+            ),
+            GOOD_FONT,
         )
         assert report.summary_verdict is Verdict.GENUINE
         assert report.next_steps == []
@@ -1216,6 +1232,40 @@ class TestSerialCrossMatch:
         )
         assert status_of(report, "Serial Cross-Match") is EvidenceStatus.UNKNOWN
         assert "unverified" in detail_of(report, "Serial Cross-Match")
+
+    def test_a_lid_photographed_alone_is_not_a_match(self):
+        # MEASURED 2026-11-27: a synthetic photograph of the case lid alone came
+        # back with the one serial in both the box field and the lid field, and
+        # this rule called it a match. Serial invented (CLAUDE.md rule 9).
+        lid_only = make_extraction(
+            extracted_serial_number="H7KQ2M9XW4",
+            serial_case_lid="H7KQ2M9XW4",
+            serial_left_earbud=None,
+            serial_right_earbud=None,
+            visible_panels=["case_lid_underside"],
+        )
+        report = evaluate(lid_only)
+        assert status_of(report, "Serial Cross-Match") is EvidenceStatus.UNKNOWN
+        assert "set aside" in detail_of(report, "Serial Cross-Match")
+
+    def test_a_serial_echoed_onto_an_unphotographed_earbud_does_not_accuse(self):
+        # The same copy in the other direction would be a false FAIL.
+        echoed = make_extraction(
+            serial_left_earbud="H4XQ7K2LMN9P",  # equal to the case serial
+            visible_panels=["box_bottom_label", "case_lid_underside"],
+        )
+        report = evaluate(echoed)
+        assert status_of(report, "Serial Cross-Match") is EvidenceStatus.PASS
+        assert report.summary_verdict is not Verdict.HIGH_RISK_SUSPECTED
+
+    def test_both_surfaces_in_frame_still_resolve_either_way(self):
+        both = ["box_bottom_label", "case_lid_underside"]
+        agree = evaluate(make_extraction(serial_left_earbud=None, serial_right_earbud=None,
+                                         visible_panels=both))
+        assert status_of(agree, "Serial Cross-Match") is EvidenceStatus.PASS
+        differ = evaluate(make_extraction(serial_case_lid="DIFFERENT99X", serial_left_earbud=None,
+                                          serial_right_earbud=None, visible_panels=both))
+        assert status_of(differ, "Serial Cross-Match") is EvidenceStatus.FAIL
 
     def test_it_disqualifies_but_does_not_block(self):
         # Tier 2 on purpose. A Tier 1 rule left unresolved blocks GENUINE

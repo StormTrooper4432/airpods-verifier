@@ -936,6 +936,54 @@ serial_format:
 # to make on their behalf. Held in tests/sample_data/22, which is ignored.
 # source: owner photograph + measurement (this repository), 2026-09-08
 
+# SERIAL CROSS-MATCH PASSED ON A LID PHOTOGRAPHED ALONE, measured 2026-11-27.
+#
+# Found while measuring a proposed "zoom pass" (below). A synthetic case lid,
+# photographed alone, run through the real extraction:
+#
+#   lid fills 35% of frame   box field = H7KQ2M9XW4   lid field = H7KQ2M9XW4
+#   Serial Cross-Match       PASS - "the box label and case lid serials match"
+#
+# (Serial invented, CLAUDE.md rule 9.) No box label was in frame. The prompt
+# defined the box field as "from the box barcode label OR THE CASE", so the
+# model filed the one lid serial twice, and the rule took two copies of one
+# reading for two printings that agree: 4.0 of evidence toward GENUINE on
+# nothing, on the one check sold as defeating cloned serials.
+#
+# Fixed twice, because either alone leaves a gap:
+#   rule    a serial is used only when its surface is in visible_panels
+#           (rules_engine._SERIAL_SURFACE). Withholds only - it cannot make a
+#           match or a mismatch, so it is safe in both directions.
+#   prompt  the box field is the box label's serial only, and says why.
+#
+# After the prompt change, same photographs:
+#   lid 25% / 35% / 50%      box field null, lid read correctly, cross-match UNKNOWN
+#   synthetic box label      box field read correctly, lid field null
+#
+# What the rule fix cannot see: a set with BOTH surfaces in frame where the box
+# label is unreadable and the model still copies the lid serial across. The
+# prompt now forbids it; nothing measures how often it happens anyway.
+# source: measurement (this repository), 2026-11-27
+#
+# THE ZOOM PASS, probed 2026-11-27 and NOT built. The idea: when the lid is in
+# frame but its serial unread, crop it from the full-resolution photograph and
+# ask for the serial alone. Same synthetic lid at four distances, Gemini Flash
+# Lite, asked only for the serial:
+#
+#   lid in frame   glyph at 1568px   whole photo, shrunk      full-res crop
+#   15%             3.9px            H7XQ2QM5K9W4  (wrong)    correct
+#   25%             6.5px            correct                  correct
+#   35%             9.1px            correct                  correct
+#   50%            13.1px            correct                  correct
+#
+# This render is EASIER than the 2026-09-08 one below, which read nothing at
+# 35%: here even the full extraction read 25% and 35% correctly. So it cannot
+# show the gain the zoom pass was proposed for, and the one place a crop beat
+# the whole photograph (15%, 10px at full resolution) sits below the 18px
+# floor where the 2026-09-08 render started confusing O with 0 and 8 with B.
+# Synthetic renders disagree with each other here; a real photograph decides.
+# source: measurement (this repository), 2026-11-27
+
 # WHY THE CASE LID SERIAL IS NEVER READ, measured 2026-09-08.
 #
 # The legibility note below records that it is 0 of 20. This is the mechanism,

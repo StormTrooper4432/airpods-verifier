@@ -630,7 +630,11 @@ def _rule_copyright_year(extraction: VisionExtraction, variant: str) -> RuleOutc
 
 
 def _rule_serial_format(extraction: VisionExtraction, variant: str) -> RuleOutcome:
-    serial = extraction.extracted_serial_number
+    # The box label serial when there is one, else the case lid's. Until
+    # 2026-11-27 the extraction put a case serial into the box field whenever
+    # the box label was not read, so this preserves what the rule checked; the
+    # field is now box-label only (see the cross-match surface gate).
+    serial = extraction.extracted_serial_number or extraction.serial_case_lid
     if not serial:
         return RuleOutcome(
             EvidenceStatus.UNKNOWN,
@@ -688,6 +692,30 @@ def _same_serial(left: str, right: str) -> bool:
     )
 
 
+#: The photographed surface each serial field claims to come from.
+#:
+#: Added 2026-11-27 after a measured false PASS. A synthetic photograph of the
+#: case lid ALONE came back with the one serial in both the box field and the
+#: lid field - the extraction prompt then defined the box field as "from the box
+#: barcode label or the case" - and this rule called that a match: "The box
+#: label and case lid serials match", 4.0 of evidence toward GENUINE, with no
+#: box label photographed at all. CLAUDE.md rule 4 in its subtle form: a rule
+#: concluding from a viewpoint that could not support the conclusion.
+#:
+#: So a serial is used only when its surface is in frame. The panel list is the
+#: model's own, and it errs - but this gate can only ever withhold a conclusion,
+#: never manufacture one, which is the safe direction for both a PASS and a
+#: FAIL. The same copy could equally have produced a false FAIL: a lid serial
+#: echoed into an earbud field reads as "the left earbud repeats the case
+#: serial".
+_SERIAL_SURFACE: dict[str, str] = {
+    "box label": "box_bottom_label",
+    "case lid": "case_lid_underside",
+    "left earbud": "earbud",
+    "right earbud": "earbud",
+}
+
+
 def _rule_serial_cross_match(extraction: VisionExtraction, variant: str) -> RuleOutcome:
     """Check the serials against each other.
 
@@ -709,14 +737,30 @@ def _rule_serial_cross_match(extraction: VisionExtraction, variant: str) -> Rule
     right = extraction.serial_right_earbud
 
     known = {"box label": box, "case lid": case, "left earbud": left, "right earbud": right}
-    present = {name: value for name, value in known.items() if value}
+    shown = set(extraction.visible_panels)
+    reported = {name: value for name, value in known.items() if value}
+    present = {
+        name: value for name, value in reported.items() if _SERIAL_SURFACE[name] in shown
+    }
+    set_aside = [name for name in reported if name not in present]
+    # Nothing set aside is ever used below; this only explains the omission.
+    aside_note = (
+        f" A serial was reported for the {' and the '.join(set_aside)}, but no photograph shows "
+        f"{'that surface' if len(set_aside) == 1 else 'those surfaces'}, so it was set aside: it "
+        f"may be one reading reported twice, and a serial cannot be checked against a surface "
+        f"nobody photographed."
+        if set_aside
+        else ""
+    )
+    # Rebind so every comparison below sees only what was actually in frame.
+    box, case = present.get("box label"), present.get("case lid")
     if len(present) < 2:
-        missing = [name for name, value in known.items() if not value]
+        missing = [name for name in known if name not in present]
         return RuleOutcome(
             EvidenceStatus.UNKNOWN,
             f"Only {len(present)} of the four serials was legible, so they cannot be cross-checked. "
             f"Apple prints one on the box label, one under the case lid and one on each earbud "
-            f"stem. Photograph: {', '.join(missing)}.",
+            f"stem. Photograph: {', '.join(missing)}." + aside_note,
         )
 
     # Serials that must be DIFFERENT from one another. A repeat means one
@@ -742,7 +786,7 @@ def _rule_serial_cross_match(extraction: VisionExtraction, variant: str) -> Rule
             "Serials that must differ are identical: "
             + "; ".join(duplicates)
             + ". On a genuine set the case and each earbud carry their own distinct serial, so a "
-            "repeated one indicates fabricated printing or a swapped component.",
+            "repeated one indicates fabricated printing or a swapped component." + aside_note,
         )
 
     if box and case and not _same_serial(box, case):
@@ -750,7 +794,7 @@ def _rule_serial_cross_match(extraction: VisionExtraction, variant: str) -> Rule
             EvidenceStatus.FAIL,
             f"The box label serial ({box}) does not match the serial under the case lid ({case}). "
             f"These identify the same case and always agree on a genuine set - a mismatch means "
-            f"the case in this box is not the case it was sold with.",
+            f"the case in this box is not the case it was sold with." + aside_note,
         )
 
     checked = ", ".join(sorted(present))
@@ -759,13 +803,13 @@ def _rule_serial_cross_match(extraction: VisionExtraction, variant: str) -> Rule
             EvidenceStatus.PASS,
             f"The box label and case lid serials match, and every serial that should be distinct "
             f"is distinct ({checked}). This is an internal-consistency check, so unlike a coverage "
-            f"lookup it is not defeated by a serial cloned from a genuine unit.",
+            f"lookup it is not defeated by a serial cloned from a genuine unit." + aside_note,
         )
     return RuleOutcome(
         EvidenceStatus.UNKNOWN,
         f"The serials read so far are all distinct as expected ({checked}), but the box label and "
         f"case lid serials could not both be read, so the pair that must MATCH is unverified. "
-        f"Photograph the box underside label and the underside of the case lid.",
+        f"Photograph the box underside label and the underside of the case lid." + aside_note,
     )
 
 
