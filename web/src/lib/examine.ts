@@ -72,10 +72,29 @@ function python(): string {
 
 const TIMEOUT_MS = 300_000;
 
+/**
+ * What the engine needs to re-score a record without another vision call.
+ *
+ * SERVER ONLY. The extraction carries the serials the model read, so this is
+ * never serialised into a response: the job route and the page pick
+ * `report`, `panels` and `variant` by name, and test_web_contract.py fails if
+ * either starts spreading the whole result. It lives as long as the job does
+ * (ten minutes after it finishes) and is never recorded.
+ */
+export interface Evidence {
+  extraction: string;
+  local: string | null;
+}
+
 export interface Examination {
   report: Report;
   panels: PanelId[];
   variant: string | null;
+  evidence?: Evidence;
+  /** The anonymous record this examination wrote, so answers can be attached to it. */
+  recordId?: string;
+  /** How many times answers have been applied. Bounded in lib/answers.ts. */
+  answered?: number;
 }
 
 function run(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
@@ -127,6 +146,7 @@ export async function examine(shots: Shot[]): Promise<Examination> {
     }
 
     const extractionPath = path.join(dir, 'extraction.json');
+    const localPath = path.join(dir, 'local.json');
     const { code, stdout, stderr } = await run([
       'main.py',
       ...images,
@@ -134,6 +154,8 @@ export async function examine(shots: Shot[]): Promise<Examination> {
       '--lite-only',
       '--save-extraction',
       extractionPath,
+      '--save-local',
+      localPath,
     ]);
 
     if (!stdout.trim()) {
@@ -154,15 +176,56 @@ export async function examine(shots: Shot[]): Promise<Examination> {
     const report = redactReport(JSON.parse(stdout) as Report);
     let panels: PanelId[] = [];
     let variant: string | null = null;
+    let evidence: Evidence | undefined;
     try {
-      const ex = JSON.parse(await readFile(extractionPath, 'utf-8'));
+      const text = await readFile(extractionPath, 'utf-8');
+      const ex = JSON.parse(text);
       panels = ex.visible_panels ?? [];
       variant = ex.claimed_model_variant ?? null;
+      const local = existsSync(localPath) ? await readFile(localPath, 'utf-8') : null;
+      evidence = { extraction: text, local };
     } catch {
-      // The plot degrades to the panels the visitor said they shot.
+      // The plot degrades to the panels the visitor said they shot, and the
+      // record simply cannot take answers.
       panels = [...new Set(shots.map((s) => s.panel))];
     }
-    return { report, panels, variant };
+    return { report, panels, variant, evidence };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Re-score a finished examination with what the buyer reported.
+ *
+ * No vision call: the saved extraction and pixel measurements go back through
+ * the same rules with `--answers`, so the only thing that can differ is what
+ * the answers moved. Python validates the answers; anything malformed exits
+ * without a report and surfaces here as a notice.
+ */
+export async function answer(evidence: Evidence, answers: object): Promise<Report> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'airpods-answer-'));
+  try {
+    const extractionPath = path.join(dir, 'extraction.json');
+    const answersPath = path.join(dir, 'answers.json');
+    await writeFile(extractionPath, evidence.extraction);
+    await writeFile(answersPath, JSON.stringify(answers));
+    const args = ['main.py', '--extraction', extractionPath, '--answers', answersPath, '--json'];
+    if (evidence.local) {
+      const localPath = path.join(dir, 'local.json');
+      await writeFile(localPath, evidence.local);
+      args.push('--local', localPath);
+    }
+    const { code, stdout, stderr } = await run(args);
+    if (!stdout.trim()) {
+      console.error('[answer] no report, status', code, '\n', stderr);
+      throw new ExamineError(
+        'Those answers could not be applied.',
+        'The record above still stands. Choose your answers again and resubmit.',
+      );
+    }
+    // Masked at the same boundary as every other report.
+    return redactReport(JSON.parse(stdout) as Report);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

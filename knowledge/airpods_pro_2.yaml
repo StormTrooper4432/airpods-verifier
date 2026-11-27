@@ -1442,6 +1442,63 @@ pooling_measurements:
 # Automatic text-line location is the blocker, not the absence of counterfeit
 # photographs.
 
+# QUESTIONS PUT TO THE BUYER when the photographs leave a result INCONCLUSIVE.
+# Decided with the owner on 2026-11-26.
+#
+# The idea is the owner's: a photograph of the case lid at arm's length reads
+# nothing (0 of 20 on the corpus), but a buyer holding the box reads the lid in
+# seconds. So the sheet asks, about things that are printed or physical, and
+# only for checks the photographs left open.
+#
+# ONE DIRECTION ONLY. An answer can make a check FAIL and can never make one
+# PASS. Whoever answers may be the seller, or may guess, and nobody can verify a
+# "yes, it matches" - so a report can condemn a box and can never clear one.
+# Every row an answer touches says "Reported by you, not read from a
+# photograph", and the record counts those verdicts separately so the corpus
+# figure (0 genuine units accused) keeps meaning what it says.
+#
+# Four questions feed checks that already exist and keep those checks'
+# sources: Serial Cross-Match, Packaging Seal Type, Serial Label Format and
+# Copyright Year Constraint. Two exist only as questions, sourced below.
+buyer_questions:
+  decided_on: 2026-11-26
+  source: owner (domain expert), asked directly
+  bottom_sticker:
+    statement: >-
+      A noticeably crooked sticker on the bottom of the box is a counterfeit.
+      Where there is no bottom sticker, nothing is concluded.
+    # The owner's words, asked directly: crooked is "10000000% fake". The
+    # community guide says the same sticker sits about 1mm above the bottom
+    # edge with its labels aligned (pending_rules.sticker_geometry), and the
+    # owner's catalogue lists aligned stickers as a sign of a genuine box.
+    # Worded "noticeably crooked" rather than "not perfectly straight" so a
+    # genuine sticker a hair off square is not called crooked.
+    source: owner (2026-11-26); community-guide (sticker geometry)
+  lettering:
+    statement: >-
+      The buyer compares the lettering on their box sticker with a photograph
+      of a genuine one. Lettering that looks different is a counterfeit.
+    # The owner's decision, over a recommendation to ship it record-only first.
+    # Their reasoning: incorrect font is their most-cited tell (10 of 25
+    # hand-verified listings, owner_indicator_catalogue.incorrect_font), and
+    # with a reference beside the box a buyer can match it as they do.
+    #
+    # Recorded so it can be measured, not relitigated: every font judgement
+    # this project trusted before accused a genuine box, but all of those were
+    # a model reading a photograph. A person holding the box beside a
+    # reference has never been measured either way. The record counts
+    # lettering flags separately, so labelled examinations will show whether
+    # they line up with counterfeits.
+    source: owner (2026-11-26); owner_indicator_catalogue.incorrect_font
+    # The question is NOT asked until this is set. A web path under
+    # web/public/, to a close-up of a GENUINE box's bottom sticker with the
+    # serial and barcode cropped or masked out - it would be the first image
+    # of a real unit to leave the machine (CLAUDE.md rules 8 and 9).
+    reference_image: null
+    reference_alt: >-
+      Close-up of the bottom sticker on a genuine AirPods Pro box, serial
+      removed.
+
 pending_rules:
   # IMPLEMENTED as the Serial Cross-Match rule (now Tier 2, moved from Tier 1
   # so a sealed box, whose case lid cannot be photographed, stays verifiable).
@@ -1484,5 +1541,8 @@ pending_rules:
     statement: >-
       The bottom sticker sits about 1mm above the box bottom edge, with its
       first line bolded and labels aligned.
-    blocked_on: Requires geometric measurement, not text extraction.
+    blocked_on: >-
+      Requires geometric measurement, not text extraction. The crooked half is
+      now asked of the buyer instead (buyer_questions.bottom_sticker); the
+      1mm offset and the bolded first line are still unchecked.
     source: community-guide

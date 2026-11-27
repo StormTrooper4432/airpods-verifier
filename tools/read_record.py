@@ -29,6 +29,9 @@ from typing import Any, Iterable
 
 EXAMINATION = "examination "
 LABEL = "examination-label "
+#: What a buyer's answers did, written after an INCONCLUSIVE record. Never
+#: matches EXAMINATION: the marker there needs a space straight after the word.
+ANSWERS = "examination-answers "
 VIEW = "view "
 
 #: The verdicts the engine can reach. Anything else in a log is a format change.
@@ -66,11 +69,12 @@ def parse(lines: Iterable[str]) -> tuple[dict[str, dict], int]:
     labels named an examination the log did not contain."""
     records: dict[str, dict] = {}
     labels: dict[str, str] = {}
+    answers: dict[str, dict] = {}
 
     for line in lines:
         # Host log viewers prefix their own timestamp, so find the marker
         # anywhere rather than requiring it at the start.
-        for marker, sink in ((LABEL, labels), (EXAMINATION, records)):
+        for marker, sink in ((LABEL, labels), (ANSWERS, answers), (EXAMINATION, records)):
             at = line.find(marker)
             if at == -1:
                 continue
@@ -84,11 +88,21 @@ def parse(lines: Iterable[str]) -> tuple[dict[str, dict], int]:
                 truth = payload.get("truth")
                 if truth in TRUTHS:
                     labels[payload["id"]] = truth
+            elif sink is answers:
+                # The latest round wins: a buyer may correct a slip, and the
+                # record keeps what the final answers did.
+                answers[payload["id"]] = payload
             else:
                 # A later line for the same id is the same examination; keep the
                 # first, which is the one the label was attached to.
                 records.setdefault(payload["id"], payload)
             break
+
+    for record_id, payload in answers.items():
+        if record_id in records:
+            for key in ("answered", "reportedFail", "verdictAfterAnswers"):
+                if key in payload:
+                    records[record_id][key] = payload[key]
 
     orphans = 0
     for record_id, truth in labels.items():
@@ -115,6 +129,34 @@ def agreement(records: Iterable[dict]) -> dict[str, Any]:
         "counterfeitCaught": count("COUNTERFEIT", "HIGH_RISK_SUSPECTED"),
         "genuineCleared": count("GENUINE", "GENUINE"),
         "inconclusive": sum(1 for r in scored if r["verdict"] == "INCONCLUSIVE"),
+    }
+
+
+def answer_agreement(records: Iterable[dict]) -> dict[str, Any]:
+    """Whether buyers' answers catch counterfeits or accuse genuine units.
+
+    Kept apart from agreement(), which stays the photographs' own record, so a
+    HIGH RISK reached on a report is never counted as one the photographs
+    reached. `flagsByCheck` is what the lettering question was shipped to
+    measure. Mirrors answerAgreement() in web/src/lib/record.ts.
+    """
+    answered = [r for r in records if r.get("verdictAfterAnswers") in VERDICTS]
+    labelled = [r for r in answered if r.get("truth") in TRUTHS]
+    flags: dict[str, dict[str, int]] = {}
+    for r in labelled:
+        for check in r.get("reportedFail") or []:
+            tally = flags.setdefault(check, {"counterfeit": 0, "genuine": 0})
+            tally["counterfeit" if r["truth"] == "COUNTERFEIT" else "genuine"] += 1
+
+    def count(truth: str, verdict: str) -> int:
+        return sum(1 for r in labelled if r["truth"] == truth and r["verdictAfterAnswers"] == verdict)
+
+    return {
+        "answered": len(answered),
+        "labelled": len(labelled),
+        "genuineAccusedOnReport": count("GENUINE", "HIGH_RISK_SUSPECTED"),
+        "counterfeitCaughtOnReport": count("COUNTERFEIT", "HIGH_RISK_SUSPECTED"),
+        "flagsByCheck": flags,
     }
 
 
@@ -159,6 +201,7 @@ def summarise(records: dict[str, dict], orphans: int,
         if errors
         else {"runs": 0},
         "agreement": agreement(entries),
+        "answers": answer_agreement(entries),
     }
 
 

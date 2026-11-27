@@ -387,6 +387,77 @@ class EvidenceItem(BaseModel):
     source: str
 
 
+# --------------------------------------------------------------------------- #
+# Stage 3: what the buyer reports, when the photographs could not settle it
+# --------------------------------------------------------------------------- #
+
+
+class BuyerAnswers(BaseModel):
+    """Answers a buyer gives with the item in front of them.
+
+    Asked only when a photograph-based examination is INCONCLUSIVE, and only
+    about printed or physical features that the owner has sourced. An answer
+    can make a check FAIL and never makes one PASS: whoever answers may be the
+    seller, or may guess, and nobody can verify a "yes, it matches". So a
+    report can condemn a box and can never clear one.
+
+    Every field is optional. A field left as None was not answered and the
+    question is asked again; a "cant_tell" answer was answered and is not.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: The gate. Without the box and AirPods physically in front of them, a
+    #: buyer reviewing a listing has nothing to answer from, and every other
+    #: field is ignored.
+    has_item: bool = False
+    serial_match: Literal["same", "different", "cant_tell"] | None = None
+    seal: (
+        Literal["plastic_with_tab", "plastic_no_tab", "paper_tabs", "opened", "cant_tell"]
+        | None
+    ) = None
+    serial_label_space: Literal["space", "no_space", "cant_tell"] | None = None
+    #: A year chosen from a list, never typed: a typo such as 2062 would
+    #: otherwise convict a box on a future copyright.
+    copyright_year: int | Literal["cant_find"] | None = None
+    bottom_sticker: Literal["straight", "crooked", "no_sticker", "cant_tell"] | None = None
+    lettering: Literal["same", "different", "cant_tell"] | None = None
+
+    @field_validator("copyright_year", mode="before")
+    @classmethod
+    def _year_from_form(cls, value: Any) -> Any:
+        """Forms post every value as a string."""
+        if isinstance(value, str) and value.strip().isdigit():
+            return int(value.strip())
+        if value == "":
+            return None
+        return value
+
+
+class QuestionOption(BaseModel):
+    value: str
+    label: str
+
+
+class Question(BaseModel):
+    """One question the sheet may put to the buyer, emitted by the engine.
+
+    The engine decides which questions apply and words them; the web layer
+    only draws them, so it never needs a second copy of the rules.
+    """
+
+    #: The BuyerAnswers field the answer is posted as.
+    id: str
+    #: The ledger row this answer feeds.
+    parameter: str
+    prompt: str
+    hint: str | None = None
+    options: list[QuestionOption]
+    #: A reference photograph shown beside the question, as a web path.
+    image: str | None = None
+    image_alt: str | None = None
+
+
 class VerificationReport(BaseModel):
     summary_verdict: Verdict
     confidence_score: Annotated[float, Field(ge=0.0, le=1.0)]
@@ -395,6 +466,12 @@ class VerificationReport(BaseModel):
     #: which panels were actually shown. An UNKNOWN a buyer can act on is worth
     #: far more than one they cannot.
     next_steps: list[str] = Field(default_factory=list)
+    #: Questions for the buyer. Only ever non-empty on an INCONCLUSIVE verdict.
+    questions: list[Question] = Field(default_factory=list)
+    #: Ledger rows whose status or note came from the buyer's answers rather
+    #: than from a photograph. Kept separate so a HIGH RISK reached on a report
+    #: is never counted as one the photographs reached.
+    reported: list[str] = Field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """Plain JSON-safe dict matching the documented Risk Output Schema."""

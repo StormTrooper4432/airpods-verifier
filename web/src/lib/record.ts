@@ -26,6 +26,7 @@
  */
 
 import type { PanelId, Verdict } from '../data/sheet';
+import { QUESTION_IDS, RULE_BY_PARAMETER } from '../data/sheet.ts';
 import { countExamination } from './metrics.ts';
 
 const ENABLED = process.env.RECORD_EXAMINATIONS !== 'off';
@@ -76,6 +77,19 @@ export interface Record {
    * answers: did a counterfeit pass, and was a genuine unit accused.
    */
   truth?: 'GENUINE' | 'COUNTERFEIT';
+  /**
+   * Which questions the buyer answered after an INCONCLUSIVE record - ids
+   * only, never the answers. The copyright year a buyer picks is not recorded.
+   */
+  answered?: string[];
+  /** Checks that FAILED on the buyer's report rather than a photograph. Names only. */
+  reportedFail?: string[];
+  /**
+   * The verdict once answers were applied. `verdict` stays the photographs'
+   * own, so the corpus figures keep measuring what the photographs decided and
+   * a HIGH RISK reached on a report is never counted as one they reached.
+   */
+  verdictAfterAnswers?: Verdict;
 }
 
 const buffer: Record[] = [];
@@ -94,12 +108,12 @@ export function nextAttempt(session: string): number {
   return n;
 }
 
-export function record(entry: Omit<Record, 'at' | 'id'>) {
+export function record(entry: Omit<Record, 'at' | 'id'>): string | undefined {
   // Counted even when recording is switched off: the tally is anonymous in a
   // way the record is not, and turning off the detail should not blind the
   // count of how many people ran something.
   countExamination(entry.outcome);
-  if (!ENABLED) return;
+  if (!ENABLED) return undefined;
   const full: Record = {
     id: Math.random().toString(36).slice(2, 8),
     at: new Date().toISOString(),
@@ -109,6 +123,37 @@ export function record(entry: Omit<Record, 'at' | 'id'>) {
   if (buffer.length > KEEP) buffer.shift();
   // One line, so a log viewer keeps it and `grep examination` finds it.
   console.log(`examination ${JSON.stringify(full)}`);
+  return full.id;
+}
+
+const KNOWN_QUESTIONS: ReadonlySet<string> = new Set(QUESTION_IDS);
+
+/**
+ * Attach what the buyer's answers did to the examination they followed.
+ *
+ * Everything is filtered to fixed vocabularies - question ids and rule names
+ * the sheet already publishes - so nothing a visitor typed or a detail line
+ * quoted can ride along. Written to stdout as its own line, like a label, so
+ * tools/read_record.py can join it by id after the buffer is gone.
+ */
+export function annotate(
+  id: string,
+  answers: { answered: string[]; reportedFail: string[]; verdict: Verdict },
+): Record | null {
+  const entry = buffer.find((candidate) => candidate.id === id);
+  const answered = answers.answered.filter((q) => KNOWN_QUESTIONS.has(q));
+  const reportedFail = answers.reportedFail.filter((p) => p in RULE_BY_PARAMETER);
+  const verdicts: Verdict[] = ['GENUINE', 'HIGH_RISK_SUSPECTED', 'INCONCLUSIVE'];
+  const verdictAfterAnswers = verdicts.includes(answers.verdict) ? answers.verdict : undefined;
+  if (!ENABLED) return null;
+  console.log(
+    `examination-answers ${JSON.stringify({ id, answered, reportedFail, verdictAfterAnswers })}`,
+  );
+  if (!entry) return null;
+  entry.answered = answered;
+  entry.reportedFail = reportedFail;
+  entry.verdictAfterAnswers = verdictAfterAnswers;
+  return entry;
 }
 
 export function all(): Record[] {
@@ -140,6 +185,36 @@ export function agreement() {
     counterfeitCaught: count('COUNTERFEIT', 'HIGH_RISK_SUSPECTED'),
     genuineCleared: count('GENUINE', 'GENUINE'),
     inconclusive: labelled.filter((e) => e.verdict === 'INCONCLUSIVE').length,
+  };
+}
+
+/**
+ * Do the buyer's answers catch counterfeits, and do they accuse genuine units?
+ *
+ * Measured apart from `agreement()`, which stays the photographs' own record.
+ * `flagsByCheck` is the number the lettering question was shipped to produce:
+ * how often a buyer's "looks different" landed on a counterfeit, and how often
+ * on a genuine unit.
+ */
+export function answerAgreement() {
+  const answered = buffer.filter((entry) => entry.verdictAfterAnswers);
+  const labelled = answered.filter((entry) => entry.truth);
+  const flagsByCheck: Record_<string, { counterfeit: number; genuine: number }> = {};
+  for (const entry of labelled) {
+    for (const check of entry.reportedFail ?? []) {
+      const tally = (flagsByCheck[check] ??= { counterfeit: 0, genuine: 0 });
+      if (entry.truth === 'COUNTERFEIT') tally.counterfeit += 1;
+      else tally.genuine += 1;
+    }
+  }
+  const count = (truth: string, verdict: string) =>
+    labelled.filter((e) => e.truth === truth && e.verdictAfterAnswers === verdict).length;
+  return {
+    answered: answered.length,
+    labelled: labelled.length,
+    genuineAccusedOnReport: count('GENUINE', 'HIGH_RISK_SUSPECTED'),
+    counterfeitCaughtOnReport: count('COUNTERFEIT', 'HIGH_RISK_SUSPECTED'),
+    flagsByCheck,
   };
 }
 
@@ -254,6 +329,7 @@ export function summary() {
     meanWeightReached: examined ? Number((reached / examined).toFixed(2)) : null,
     forecast: forecastAccuracy(),
     agreement: agreement(),
+    answers: answerAgreement(),
     warning: warningEffect(),
   };
 }

@@ -74,7 +74,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       try {
         const examination = await examine(shots);
         const ledger = examination.report.evidence_ledger;
-        record({
+        examination.recordId = record({
           session,
           attempt,
           outcome: 'examined',

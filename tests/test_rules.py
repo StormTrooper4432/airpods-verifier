@@ -616,7 +616,11 @@ class TestOutputContract:
     def test_report_matches_the_documented_risk_output_schema(self):
         report = evaluate(make_extraction()).to_dict()
         assert set(report) == {
-            "summary_verdict", "confidence_score", "evidence_ledger", "next_steps"
+            "summary_verdict", "confidence_score", "evidence_ledger", "next_steps",
+            # Added 2026-11-26 for questions put to the buyer; documented in
+            # REQUIREMENTS.md. Both are empty unless the record is INCONCLUSIVE
+            # or answers were given.
+            "questions", "reported",
         }
         assert report["summary_verdict"] in {v.value for v in Verdict}
         assert 0.0 <= report["confidence_score"] <= 1.0

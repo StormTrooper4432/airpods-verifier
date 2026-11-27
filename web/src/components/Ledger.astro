@@ -26,6 +26,7 @@ const allRows = items.map((item, i) => {
     weight: rule?.weight ?? 0,
     informational: Boolean(rule?.informational),
     disqualifying: Boolean(rule?.disqualifying),
+    reportedOnly: Boolean(rule?.reportedOnly),
   };
 });
 
@@ -34,7 +35,7 @@ const unrun = allRows.filter((r) => r.item.status === 'UNKNOWN');
 ---
 
 <ol class:list={['ledger', striking && 'is-striking', condensed && 'is-condensed']}>
-  {rows.map(({ n, item, weight, informational, disqualifying }) => (
+  {rows.map(({ n, item, weight, informational, disqualifying, reportedOnly }) => (
     <li class={`row row-${item.status.toLowerCase()}`} style={`--strike-order:${n}`}>
       <span class="row-n" aria-hidden="true">{String(n).padStart(2, '0')}</span>
       <span class="row-mk"><Mark status={item.status} /></span>
@@ -45,7 +46,9 @@ const unrun = allRows.filter((r) => r.item.status === 'UNKNOWN');
           <span class="sep" aria-hidden="true">/</span>
           {informational
             ? 'informational, does not vote'
-            : `weight ${weight.toFixed(1)}${disqualifying ? ', disqualifying' : ''}`}
+            : reportedOnly
+              ? 'asked of you, disqualifying if it fails'
+              : `weight ${weight.toFixed(1)}${disqualifying ? ', disqualifying' : ''}`}
         </p>
         {(!condensed || item.status === 'FAIL') && (
           <>

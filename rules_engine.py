@@ -35,9 +35,12 @@ import yaml
 from font_forensics import FONT_SCATTER_THRESHOLD, MEASURABLE_GLYPH_HEIGHT_PX
 from schema import (
     VARIANT_UNKNOWN,
+    BuyerAnswers,
     EvidenceItem,
     LocalAnalysis,
     EvidenceStatus,
+    Question,
+    QuestionOption,
     Verdict,
     VerificationReport,
     VisionExtraction,
@@ -1230,6 +1233,339 @@ _TOTAL_WEIGHT = sum(rule.weight for rule in RULES if not rule.informational)
 
 
 # --------------------------------------------------------------------------- #
+# Buyer answers - what a person holding the box reports
+# --------------------------------------------------------------------------- #
+#
+# Decided with the owner on 2026-11-26; the reasoning is recorded under
+# buyer_questions in the knowledge base. Two properties hold throughout:
+#
+#   1. An answer can make a check FAIL. It can never make one PASS. A report
+#      condemns; it does not clear.
+#   2. An answer only ever touches a check the photographs left UNKNOWN. What a
+#      photograph established is not overruled by what someone says.
+#
+# Wherever an existing rule already encodes the condition, the answer is run
+# THROUGH that rule rather than restated here, so the scope guards it carries
+# (seal facts sourced only for some products, copyright ranges per product)
+# apply to an answer exactly as they apply to a photograph.
+
+_BUYER_QUESTIONS: dict = KNOWLEDGE.get("buyer_questions", {})
+
+REPORTED_SOURCE_PREFIX = "Reported by you, not read from a photograph. Rule: "
+
+#: Checks that exist only as questions. They carry no coverage weight - a
+#: report can never pass, so it can never add evidence toward GENUINE - and
+#: they are disqualifying when they fail, on the owner's word.
+STICKER_PARAMETER = "Bottom Sticker Alignment"
+LETTERING_PARAMETER = "Lettering vs Genuine Reference"
+
+_REPORTED_ONLY_SOURCES: dict[str, str] = {
+    STICKER_PARAMETER: (
+        "Project owner (domain expert), 2026-11-26: a noticeably crooked bottom sticker is a "
+        "counterfeit; community guide (the sticker sits square, about 1mm above the bottom edge)"
+    ),
+    LETTERING_PARAMETER: (
+        "Project owner (domain expert), 2026-11-26: incorrect lettering is the most-cited "
+        "counterfeit tell (10 of 25 hand-verified listings), compared by the buyer against a "
+        "photograph of a genuine sticker"
+    ),
+}
+
+_CONSISTENT_NOTE = (
+    " That is consistent with a genuine box, but a report cannot clear one, so this check "
+    "stays open until a photograph settles it."
+)
+
+#: Copyright years offered in the list. The earliest AirPods box is 2016
+#: (other_generations, apple-identify); nothing later than this year can be
+#: chosen, because no box is printed in the future.
+_EARLIEST_AIRPODS_YEAR = min(
+    entry["introduced"] for entry in KNOWLEDGE.get("other_generations", [])
+)
+
+
+@dataclass(frozen=True)
+class _Reported:
+    status: EvidenceStatus
+    detail: str
+
+
+def _lettering_reference() -> str | None:
+    """The genuine reference photograph, or None while the owner has not supplied one.
+
+    The lettering question is not asked without it: comparing against nothing
+    is a guess.
+    """
+    return (_BUYER_QUESTIONS.get("lettering") or {}).get("reference_image") or None
+
+
+def _reported_for_rule(
+    parameter: str, extraction: VisionExtraction, variant: str, answers: BuyerAnswers
+) -> _Reported | None:
+    """What the buyer's answer says about one of the photograph rules.
+
+    None means the answer says nothing usable (unanswered, or "can't tell"),
+    and the photograph outcome stands untouched.
+    """
+    if parameter == "Serial Cross-Match":
+        if answers.serial_match == "different":
+            return _Reported(
+                EvidenceStatus.FAIL,
+                "You compared the serial under the case lid with the serial on the box sticker "
+                "and reported that they are different. These identify the same case and always "
+                "agree on a genuine set - a mismatch means the case in this box is not the case "
+                "it was sold with. Before acting on it, compare them once more character by "
+                "character: look-alike characters such as 0 and O, or 1 and I, count as the same.",
+            )
+        if answers.serial_match == "same":
+            return _Reported(
+                EvidenceStatus.UNKNOWN,
+                "You reported that the serial under the case lid matches the serial on the box "
+                "sticker." + _CONSISTENT_NOTE,
+            )
+        return None
+
+    if parameter == "Packaging Seal Type":
+        if answers.seal == "plastic_no_tab":
+            # Run through the seal rule itself, as if a side edge had been
+            # photographed: the buyer looked at the side, which is exactly the
+            # viewpoint the rule demands before it will conclude anything.
+            outcome = _rule_packaging_seal(
+                extraction.model_copy(
+                    update={
+                        "has_plastic_shrinkwrap": True,
+                        "shrinkwrap_has_pull_tab": False,
+                        "shrinkwrap_looks_shoddy": None,
+                        "visible_panels": sorted(set(extraction.visible_panels) | {"box_side"}),
+                    }
+                ),
+                variant,
+            )
+            if outcome.status is EvidenceStatus.FAIL:
+                return _Reported(
+                    EvidenceStatus.FAIL,
+                    "You reported that the box is sealed in clear plastic with no pull tab on "
+                    "the side. " + outcome.detail,
+                )
+            return None
+        phrases = {
+            "plastic_with_tab": "the box is sealed in clear plastic with a pull tab on the side",
+            "paper_tabs": "the box is sealed with paper tabs",
+        }
+        if answers.seal in phrases:
+            return _Reported(
+                EvidenceStatus.UNKNOWN, f"You reported that {phrases[answers.seal]}." + _CONSISTENT_NOTE
+            )
+        if answers.seal == "opened":
+            return _Reported(
+                EvidenceStatus.UNKNOWN,
+                "You reported that the box has already been opened, so the seal cannot be "
+                "assessed. That is neither a finding nor a clearance.",
+            )
+        return None
+
+    if parameter == "Serial Label Format":
+        if answers.serial_label_space == "no_space":
+            outcome = _rule_serial_label_spacing(
+                extraction.model_copy(update={"serial_label_literal": "(S)Serial"}), variant
+            )
+            if outcome.status is EvidenceStatus.FAIL:
+                return _Reported(
+                    EvidenceStatus.FAIL,
+                    "You reported that the box sticker prints '(S)Serial' with no space after the "
+                    "(S) marker. Genuine Apple labels place a space there. This is one of the most "
+                    "reliable single tells on the printed label.",
+                )
+            return None
+        if answers.serial_label_space == "space":
+            return _Reported(
+                EvidenceStatus.UNKNOWN,
+                "You reported a space between '(S)' and 'Serial' on the box sticker."
+                + _CONSISTENT_NOTE,
+            )
+        return None
+
+    if parameter == "Copyright Year Constraint":
+        year = answers.copyright_year
+        if not isinstance(year, int):
+            return None
+        outcome = _rule_copyright_year(
+            extraction.model_copy(update={"copyright_year": year}), variant
+        )
+        if outcome.status is EvidenceStatus.FAIL:
+            return _Reported(
+                EvidenceStatus.FAIL,
+                f"You reported the copyright year as {year}. " + outcome.detail,
+            )
+        if outcome.status is EvidenceStatus.PASS:
+            return _Reported(
+                EvidenceStatus.UNKNOWN,
+                f"You reported the copyright year as {year}." + _CONSISTENT_NOTE,
+            )
+        return None
+
+    return None
+
+
+def _reported_only_rows(
+    extraction: VisionExtraction, answers: BuyerAnswers
+) -> list[tuple[str, _Reported]]:
+    """Rows for the checks that exist only as questions, when answered."""
+    rows: list[tuple[str, _Reported]] = []
+
+    sticker = answers.bottom_sticker
+    if sticker == "crooked":
+        rows.append((STICKER_PARAMETER, _Reported(
+            EvidenceStatus.FAIL,
+            "You reported that the sticker on the bottom of the box is noticeably crooked. On a "
+            "genuine box it is applied square to the edge; a crooked one is a counterfeit.",
+        )))
+    elif sticker == "straight":
+        rows.append((STICKER_PARAMETER, _Reported(
+            EvidenceStatus.UNKNOWN,
+            "You reported that the sticker on the bottom of the box is straight." + _CONSISTENT_NOTE,
+        )))
+    elif sticker == "no_sticker":
+        rows.append((STICKER_PARAMETER, _Reported(
+            EvidenceStatus.UNKNOWN,
+            "You reported that there is no sticker on the bottom of the box, so its alignment "
+            "cannot be checked. A missing sticker is not treated as a finding here.",
+        )))
+
+    if _lettering_reference():
+        if answers.lettering == "different":
+            rows.append((LETTERING_PARAMETER, _Reported(
+                EvidenceStatus.FAIL,
+                "You compared the lettering on your box sticker with a photograph of a genuine "
+                "sticker and reported that it looks different. Counterfeit packaging is commonly "
+                "set in the wrong typeface.",
+            )))
+        elif answers.lettering == "same":
+            rows.append((LETTERING_PARAMETER, _Reported(
+                EvidenceStatus.UNKNOWN,
+                "You reported that the lettering on your box sticker matches the genuine "
+                "reference." + _CONSISTENT_NOTE,
+            )))
+
+    return rows
+
+
+def _option(value: str, label: str) -> QuestionOption:
+    return QuestionOption(value=value, label=label)
+
+
+_CANT_TELL = _option("cant_tell", "Can't tell")
+
+
+def _questions(
+    extraction: VisionExtraction,
+    variant: str,
+    open_parameters: set[str],
+    answers: BuyerAnswers | None,
+) -> list[Question]:
+    """The questions worth asking, given what is still open.
+
+    A question is asked only when its check is still UNKNOWN, when an answer
+    could actually move it (a product whose seal or copyright range is not
+    sourced gets neither question), and when it has not been answered already.
+    """
+    answered = (
+        {name for name, value in answers.model_dump().items() if value is not None}
+        if answers is not None and answers.has_item
+        else set()
+    )
+    other = identifies_another_product(extraction)
+    # Out-of-scope products are never accused on Pro 2/Pro 3 packaging facts.
+    # The serial questions hold for any Apple product; the packaging ones do not.
+    packaging_in_scope = other is None
+    questions: list[Question] = []
+
+    if "Serial Cross-Match" in open_parameters and "serial_match" not in answered:
+        questions.append(Question(
+            id="serial_match",
+            parameter="Serial Cross-Match",
+            prompt=(
+                "Open the case and look under the lid. Is that serial the same as the one on "
+                "the box sticker?"
+            ),
+            hint="Look-alike characters count as the same: 0 and O, 1 and I, 5 and S, 8 and B.",
+            options=[_option("same", "Same"), _option("different", "Different"), _CANT_TELL],
+        ))
+
+    seal_in_scope = other is None or other in _SEAL_SOURCED_FOR
+    if "Packaging Seal Type" in open_parameters and seal_in_scope and "seal" not in answered:
+        questions.append(Question(
+            id="seal",
+            parameter="Packaging Seal Type",
+            prompt="How is the box sealed?",
+            options=[
+                _option("plastic_with_tab", "Clear plastic, with a pull tab on the side"),
+                _option("plastic_no_tab", "Clear plastic, no pull tab on the side"),
+                _option("paper_tabs", "Paper tabs"),
+                _option("opened", "Already opened"),
+                _CANT_TELL,
+            ],
+        ))
+
+    if "Serial Label Format" in open_parameters and "serial_label_space" not in answered:
+        questions.append(Question(
+            id="serial_label_space",
+            parameter="Serial Label Format",
+            prompt=(
+                "On the box sticker, find the line with the serial. Is there a space between "
+                "(S) and Serial?"
+            ),
+            hint="With a space it reads “(S) Serial No.” Without one it reads “(S)Serial No.”",
+            options=[_option("space", "Space"), _option("no_space", "No space"), _CANT_TELL],
+        ))
+
+    copyright_in_scope = other is None or other in _OTHER_GENERATION_COPYRIGHT
+    if (
+        "Copyright Year Constraint" in open_parameters
+        and copyright_in_scope
+        and "copyright_year" not in answered
+    ):
+        years = range(_this_year(), _EARLIEST_AIRPODS_YEAR - 1, -1)
+        questions.append(Question(
+            id="copyright_year",
+            parameter="Copyright Year Constraint",
+            prompt="What year comes after the © on the box?",
+            options=[_option(str(year), str(year)) for year in years]
+            + [_option("cant_find", "Can't find it")],
+        ))
+
+    if packaging_in_scope and "bottom_sticker" not in answered:
+        questions.append(Question(
+            id="bottom_sticker",
+            parameter=STICKER_PARAMETER,
+            prompt="Is the sticker on the bottom of the box straight?",
+            options=[
+                _option("straight", "Straight"),
+                _option("crooked", "Noticeably crooked"),
+                _option("no_sticker", "There is no sticker"),
+                _CANT_TELL,
+            ],
+        ))
+
+    reference = _lettering_reference()
+    if packaging_in_scope and reference and "lettering" not in answered:
+        questions.append(Question(
+            id="lettering",
+            parameter=LETTERING_PARAMETER,
+            prompt="Does the lettering on your box sticker look like this genuine one?",
+            options=[
+                _option("same", "Looks the same"),
+                _option("different", "Looks different"),
+                _CANT_TELL,
+            ],
+            image=reference,
+            image_alt=(_BUYER_QUESTIONS.get("lettering") or {}).get("reference_alt"),
+        ))
+
+    return questions
+
+
+# --------------------------------------------------------------------------- #
 # Engine
 # --------------------------------------------------------------------------- #
 
@@ -1251,16 +1587,26 @@ def _apply(
 
 
 def evaluate(
-    extraction: VisionExtraction, local: LocalAnalysis | None = None
+    extraction: VisionExtraction,
+    local: LocalAnalysis | None = None,
+    answers: BuyerAnswers | None = None,
 ) -> VerificationReport:
-    """Run every rule and fold the outcomes into a verdict + Evidence Ledger."""
+    """Run every rule and fold the outcomes into a verdict + Evidence Ledger.
+
+    ``answers`` are what a buyer holding the item reported after an
+    INCONCLUSIVE examination. They only ever touch checks the photographs left
+    UNKNOWN, and they can only produce a FAIL - see the Buyer answers section.
+    """
     variant = resolve_variant(extraction)
+    listening = answers is not None and answers.has_item
 
     shown = set(extraction.visible_panels)
     unanswerable: list[Rule] = []
     unreadable: list[Rule] = []
 
     ledger: list[EvidenceItem] = []
+    reported: list[str] = []
+    open_parameters: set[str] = set()
     evaluated_weight = 0.0
     disqualifying_failures = 0
     soft_failures = 0
@@ -1268,13 +1614,20 @@ def evaluate(
 
     for rule in RULES:
         outcome = _apply(rule, extraction, variant, local)
+        source = rule.source
+        if listening and not rule.informational and outcome.status is EvidenceStatus.UNKNOWN:
+            told = _reported_for_rule(rule.parameter, extraction, variant, answers)
+            if told is not None:
+                outcome = RuleOutcome(told.status, told.detail)
+                source = REPORTED_SOURCE_PREFIX + rule.source
+                reported.append(rule.parameter)
         ledger.append(
             EvidenceItem(
                 tier=rule.tier,
                 parameter=rule.parameter,
                 status=outcome.status,
                 detail=outcome.detail,
-                source=rule.source,
+                source=source,
             )
         )
 
@@ -1283,6 +1636,7 @@ def evaluate(
             continue
 
         if outcome.status is EvidenceStatus.UNKNOWN:
+            open_parameters.add(rule.parameter)
             if rule.tier == 1:
                 tier1_unresolved = True
             # Two very different UNKNOWNs: the panel that answers this rule was
@@ -1303,6 +1657,25 @@ def evaluate(
                 disqualifying_failures += 1
             else:
                 soft_failures += 1
+
+    # Checks that exist only as questions. Appended only once answered, so a
+    # photograph-only ledger is exactly what it was before they existed. They
+    # add no coverage weight: a report never passes, so it never adds evidence
+    # toward GENUINE. A FAIL disqualifies, on the owner's word.
+    if listening and identifies_another_product(extraction) is None:
+        for parameter, told in _reported_only_rows(extraction, answers):
+            ledger.append(
+                EvidenceItem(
+                    tier=2,
+                    parameter=parameter,
+                    status=told.status,
+                    detail=told.detail,
+                    source=REPORTED_SOURCE_PREFIX + _REPORTED_ONLY_SOURCES[parameter],
+                )
+            )
+            reported.append(parameter)
+            if told.status is EvidenceStatus.FAIL:
+                disqualifying_failures += 1
 
     coverage = evaluated_weight / _TOTAL_WEIGHT if _TOTAL_WEIGHT else 0.0
 
@@ -1331,6 +1704,14 @@ def evaluate(
         confidence_score=round(min(1.0, max(0.0, confidence)), 2),
         evidence_ledger=ledger,
         next_steps=_next_steps(unanswerable, unreadable, shown),
+        # Only an INCONCLUSIVE record asks, as decided with the owner: that is
+        # the case the photographs could not settle. A HIGH RISK one is decided.
+        questions=(
+            _questions(extraction, variant, open_parameters, answers)
+            if verdict is Verdict.INCONCLUSIVE
+            else []
+        ),
+        reported=reported,
     )
 
 

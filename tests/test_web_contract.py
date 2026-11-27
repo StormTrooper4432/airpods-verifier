@@ -546,3 +546,65 @@ def test_a_surface_no_rule_reads_says_so(sheet_source: str) -> None:
                             cwd=WEB, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout.strip()), "no zero-weight panels; the branch is unreachable"
+
+
+# --------------------------------------------------------------------------- #
+# Questions put to the buyer (2026-11-26)
+# --------------------------------------------------------------------------- #
+
+
+def _sheet_values(expression: str):
+    """Evaluate an export of sheet.ts in node and return it as JSON."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not available")
+    script = (
+        "import * as sheet from './src/data/sheet.ts';\n"
+        f"console.log(JSON.stringify({expression}));\n"
+    )
+    proc = subprocess.run(
+        [node, "--input-type=module", "-e", script], capture_output=True, text=True, cwd=WEB
+    )
+    if proc.returncode != 0:
+        pytest.skip(f"node could not import the sheet module: {proc.stderr.strip()[:200]}")
+    return json.loads(proc.stdout)
+
+
+def test_the_question_only_checks_match_the_engine() -> None:
+    """A reported sticker or lettering flag must render as disqualifying and
+    carry the source the engine cites, or the grade would misstate it."""
+    rows = _sheet_values("sheet.REPORTED_RULES")
+    assert {row["parameter"]: row["source"] for row in rows} == rules_engine._REPORTED_ONLY_SOURCES
+    for row in rows:
+        assert row["disqualifying"] is True and row["weight"] == 0 and row["reportedOnly"] is True
+        assert row["parameter"] not in {rule.parameter for rule in rules_engine.RULES}
+
+
+def test_the_question_ids_match_the_answer_schema() -> None:
+    """The form posts these names; Python refuses any it does not declare."""
+    from schema import BuyerAnswers
+
+    expected = [name for name in BuyerAnswers.model_fields if name != "has_item"]
+    assert _sheet_values("sheet.QUESTION_IDS") == expected
+
+
+def test_the_form_posts_what_the_answer_reader_expects() -> None:
+    component = (WEB / "src" / "components" / "Questions.astro").read_text(encoding="utf-8")
+    reader = (WEB / "src" / "lib" / "answers.ts").read_text(encoding="utf-8")
+    assert 'name="has_item" value="yes"' in component
+    assert "form.get('has_item') === 'yes'" in reader
+    assert "action={`/?job=" in component, "answers must post back to the record they answer"
+
+
+def test_the_saved_extraction_never_reaches_a_response() -> None:
+    """The extraction kept for re-scoring carries the serials the model read.
+    The job route and the page must pick fields by name, never pass the whole
+    result through."""
+    route = (WEB / "src" / "pages" / "api" / "examine.ts").read_text(encoding="utf-8")
+    page = (WEB / "src" / "pages" / "index.astro").read_text(encoding="utf-8")
+    for name, source in (("api/examine.ts", route), ("index.astro", page)):
+        assert "...job.result" not in source, f"{name} spreads the whole job result"
+        assert "JSON.stringify(job.result" not in source, f"{name} serialises the whole result"
+        assert not re.search(r"\.evidence\b(?!_)", source), (
+            f"{name} touches the saved extraction directly"
+        )

@@ -164,7 +164,16 @@ them readable over HTTP; an unset token loses nothing.
 numbers, any extracted text, IP addresses, user agents, or anything derived
 from them. Panels are fixed enum values, verdicts are one of three words, and
 weights are numbers the rule table already publishes. `tools/record.test.mjs`
-fails if a serial-shaped token or any identity field reaches a record.
+fails if a serial-shaped token or any identity field reaches a record. When a
+buyer answers questions, the record keeps which questions were answered and
+which checks failed on their report — never the answers themselves, so not the
+copyright year either.
+
+The extraction itself, serials included, is held in server memory beside its
+job for the ten minutes a finished job lives, so answers can re-score it
+without a second vision call. It is never recorded and never sent to the
+browser; `tests/test_web_contract.py` fails if a route starts passing the whole
+job result through.
 
 The session id is generated in the browser, kept in `sessionStorage`, and dies
 with the tab. It exists to tell a second attempt from a second person, which is
@@ -277,6 +286,49 @@ WHAT TO ASK FOR NEXT
   2. Copyright Year Constraint could not be read from the surfaces you did
      photograph — re-shoot them in even light.
 ```
+
+### When the photographs can't settle it: ask the buyer
+
+A phone photo of the case lid at arm's length reads nothing (0 of 20 on the
+corpus), but a buyer holding the box can read it in seconds. So an INCONCLUSIVE
+record ends with questions, about printed or physical features only, and only
+for checks the photographs left open:
+
+| Question | Feeds | Flags on |
+|---|---|---|
+| Is the serial under the case lid the same as the one on the box sticker? | Serial Cross-Match | Different |
+| How is the box sealed? *(plastic with tab / plastic, no tab / paper tabs / already opened)* | Packaging Seal Type | Plastic, no pull tab on the side |
+| Is there a space between (S) and Serial on the sticker? | Serial Label Format | No space |
+| What year comes after the ©? *(chosen from a list, never typed)* | Copyright Year Constraint | A year outside the product's range |
+| Is the sticker on the bottom of the box straight? | Bottom Sticker Alignment | Noticeably crooked |
+| Does the lettering on your sticker look like this genuine one? | Lettering vs Genuine Reference | Looks different |
+
+**One direction only.** An answer can make a check FAIL; it can never make one
+PASS. Whoever answers may be the seller, or may guess, and nobody can verify a
+"yes, it matches" — so a report can condemn a box and never clear it. Every
+question has a "can't tell", and nothing is listened to unless the buyer ticks
+that the box and AirPods are in front of them.
+
+**Marked, and counted apart.** Every row an answer touches says *Reported by
+you, not read from a photograph*. The record keeps the photographs' verdict and
+the verdict after answers in separate fields, so the corpus figure — 0 genuine
+units accused — keeps meaning what the photographs decided.
+
+**The answers run through the same rules.** The page re-scores the saved
+extraction with `main.py --answers`, with no second vision call, and the scope
+guards apply: an AirPods 4 is not asked about Pro packaging and cannot be
+condemned on it. The serial questions hold for any Apple product.
+
+Two checks exist only as questions, both decided by the domain expert on
+2026-11-26. A crooked bottom sticker is a counterfeit, in their words without
+exception. And the lettering comparison flags a box on a buyer's judgement
+against a genuine reference photo — over a recommendation to ship it
+record-only first, since every font judgement this project trusted before
+accused a genuine box. Those were all a model reading a photograph, and a
+person holding the box has never been measured either way, so the record
+tallies lettering flags against labelled outcomes to find out. **The lettering
+question is not asked yet**: it needs a close-up of a genuine bottom sticker,
+serial removed, set in `buyer_questions.lettering.reference_image`.
 
 ---
 

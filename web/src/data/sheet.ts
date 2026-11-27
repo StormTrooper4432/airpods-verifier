@@ -168,6 +168,8 @@ export interface Rule {
   answerableFrom: PanelId[];
   /** All of these must be photographed before the check can run at all. */
   requiresPanels?: PanelId[];
+  /** Exists only as a question to the buyer; never read from a photograph. */
+  reportedOnly?: true;
 }
 
 /** In the order the ledger prints them: most decisive first. */
@@ -256,9 +258,54 @@ export const RULES: Rule[] = [
   },
 ];
 
+/**
+ * Checks that exist only as questions put to the buyer, after an INCONCLUSIVE
+ * record. Mirrors `rules_engine._REPORTED_ONLY_SOURCES`; test_web_contract.py
+ * fails if the two drift. Kept out of RULES on purpose: they carry no coverage
+ * weight (a report never passes, so it never adds evidence toward GENUINE),
+ * they never appear on a photograph-only ledger, and the forecast, the grade
+ * rail and the blank record are all computed from RULES alone.
+ */
+export const REPORTED_RULES: Rule[] = [
+  {
+    tier: 2,
+    parameter: 'Bottom Sticker Alignment',
+    weight: 0.0,
+    disqualifying: true,
+    reportedOnly: true,
+    source:
+      'Project owner (domain expert), 2026-11-26: a noticeably crooked bottom sticker is a ' +
+      'counterfeit; community guide (the sticker sits square, about 1mm above the bottom edge)',
+    answerableFrom: [],
+  },
+  {
+    tier: 2,
+    parameter: 'Lettering vs Genuine Reference',
+    weight: 0.0,
+    disqualifying: true,
+    reportedOnly: true,
+    source:
+      'Project owner (domain expert), 2026-11-26: incorrect lettering is the most-cited ' +
+      'counterfeit tell (10 of 25 hand-verified listings), compared by the buyer against a ' +
+      'photograph of a genuine sticker',
+    answerableFrom: [],
+  },
+];
+
 export const RULE_BY_PARAMETER: Record<string, Rule> = Object.fromEntries(
-  RULES.map((r) => [r.parameter, r]),
+  [...RULES, ...REPORTED_RULES].map((r) => [r.parameter, r]),
 );
+
+/** `schema.BuyerAnswers` fields other than the gate. Mirrored; contract-tested. */
+export const QUESTION_IDS = [
+  'serial_match',
+  'seal',
+  'serial_label_space',
+  'copyright_year',
+  'bottom_sticker',
+  'lettering',
+] as const;
+export type QuestionId = (typeof QUESTION_IDS)[number];
 
 /** Sum of the weights that actually vote. Mirrors rules_engine. */
 export const TOTAL_WEIGHT = RULES.reduce((n, r) => n + r.weight, 0);
@@ -282,11 +329,26 @@ export interface Finding {
   panel: PanelId | null;
 }
 
+/** One question the engine puts to the buyer. The engine words it; this only draws it. */
+export interface Question {
+  id: QuestionId;
+  parameter: string;
+  prompt: string;
+  hint: string | null;
+  options: { value: string; label: string }[];
+  image: string | null;
+  image_alt: string | null;
+}
+
 export interface Report {
   summary_verdict: Verdict;
   confidence_score: number;
   evidence_ledger: EvidenceItem[];
   next_steps: string[];
+  /** Non-empty only on an INCONCLUSIVE record. Absent on records filed before 2026-11-26. */
+  questions?: Question[];
+  /** Ledger rows an answer touched rather than a photograph. */
+  reported?: string[];
 }
 
 export interface Specimen {

@@ -4,6 +4,7 @@
     python main.py --extraction tests/sample_data/genuine_usbc.json   # no API call
     python main.py box.jpg --provider anthropic                       # compare models
     python main.py box.jpg --json > report.json
+    python main.py --extraction ex.json --answers answers.json        # buyer's answers
 
 Vision provider defaults to Gemini (free on the Google AI Studio tier). Set
 GEMINI_API_KEY, or ANTHROPIC_API_KEY when using --provider anthropic.
@@ -25,7 +26,14 @@ from pathlib import Path
 
 from providers import PROVIDERS
 from rules_engine import evaluate
-from schema import EvidenceStatus, Verdict, VerificationReport, VisionExtraction
+from schema import (
+    BuyerAnswers,
+    EvidenceStatus,
+    LocalAnalysis,
+    Verdict,
+    VerificationReport,
+    VisionExtraction,
+)
 
 EXIT_CODES = {
     Verdict.GENUINE: 0,
@@ -81,6 +89,26 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="FILE",
         help="Write the vision extraction to a file so it can be re-scored without another API call.",
+    )
+    parser.add_argument(
+        "--save-local",
+        type=Path,
+        metavar="FILE",
+        help="Write the local pixel measurements beside --save-extraction, so a re-run with "
+             "--local reproduces the same ledger.",
+    )
+    parser.add_argument(
+        "--local",
+        type=Path,
+        metavar="FILE",
+        help="With --extraction: reuse pixel measurements saved by --save-local.",
+    )
+    parser.add_argument(
+        "--answers",
+        type=Path,
+        metavar="FILE",
+        help="With --extraction: what a buyer holding the item reported, as BuyerAnswers JSON. "
+             "Answers can make a check FAIL and never make one PASS.",
     )
     parser.add_argument(
         "--variant",
@@ -234,12 +262,23 @@ def main(argv: list[str] | None = None) -> int:
 
     if bool(args.images) == bool(args.extraction):
         parser.error("Provide either one or more image paths, or --extraction FILE (not both).")
+    if (args.local or args.answers) and not args.extraction:
+        parser.error("--local and --answers re-score a saved extraction; pass --extraction too.")
 
     try:
+        answers = (
+            BuyerAnswers.model_validate_json(args.answers.read_text(encoding="utf-8"))
+            if args.answers
+            else None
+        )
         if args.extraction:
             extraction = load_extraction_file(args.extraction)
             result = None
-            local = None
+            local = (
+                LocalAnalysis.model_validate_json(args.local.read_text(encoding="utf-8"))
+                if args.local
+                else None
+            )
         else:
             # Imported lazily so --extraction runs (and the tests import main)
             # without needing the anthropic SDK configured.
@@ -268,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.save_extraction.write_text(
                     json.dumps(extraction.model_dump(mode="json"), indent=2), encoding="utf-8"
                 )
+            if args.save_local and local is not None:
+                args.save_local.write_text(local.model_dump_json(indent=2), encoding="utf-8")
     except Exception as exc:  # surfaced to the user, not a stack trace
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_PIPELINE_ERROR
@@ -275,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.variant:
         extraction = extraction.model_copy(update={"claimed_model_variant": args.variant})
 
-    report = evaluate(extraction, local)
+    report = evaluate(extraction, local, answers)
 
     if args.json:
         print(json.dumps(report.to_dict(), indent=2))

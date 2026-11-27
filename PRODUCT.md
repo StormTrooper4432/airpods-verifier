@@ -69,6 +69,9 @@ This is un-paywalled and itemised.
   because photographs cannot rule out a cloned serial.
 - Every rule carries a cited source, enforced by tests.
 - Output includes ranked next-step photo requests derived from which panels were shown.
+- An INCONCLUSIVE record asks the buyer up to six questions about printed or physical
+  features (added 2026-11-26). Answers can flag a box and never clear it; every row they
+  touch is marked as reported, and the record counts those verdicts separately.
 - Vision provider is pluggable (Gemini default, Claude available). Gemini's free tier is
   rate-limited **and its content is used to improve Google's products** — a disclosure
   obligation once strangers upload photos.

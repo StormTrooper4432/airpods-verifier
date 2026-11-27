@@ -135,6 +135,43 @@ class TestSummary:
         assert summary["rulesThatFailed"] == {"Typography & Print Quality": 1}
 
 
+INCONCLUSIVE = (
+    'examination {"id":"ddd444","at":"2026-11-27T05:59:34Z","session":"s4","attempt":1,'
+    '"outcome":"examined","offered":["box_front"],"verdict":"INCONCLUSIVE","score":0.08}'
+)
+ANSWERED = (
+    'examination-answers {"id":"ddd444","answered":["serial_match","bottom_sticker"],'
+    '"reportedFail":["Bottom Sticker Alignment"],"verdictAfterAnswers":"HIGH_RISK_SUSPECTED"}'
+)
+
+
+class TestAnswers:
+    """Buyer answers after an INCONCLUSIVE record, added 2026-11-26."""
+
+    def test_the_answers_marker_is_not_read_as_an_examination(self):
+        records, _ = read_record.parse([ANSWERED])
+        assert records == {}
+
+    def test_answers_join_onto_their_examination_in_any_order(self):
+        for lines in ([INCONCLUSIVE, ANSWERED], [ANSWERED, INCONCLUSIVE]):
+            records, _ = read_record.parse(lines)
+            record = records["ddd444"]
+            assert record["verdict"] == "INCONCLUSIVE"
+            assert record["verdictAfterAnswers"] == "HIGH_RISK_SUSPECTED"
+            assert record["reportedFail"] == ["Bottom Sticker Alignment"]
+
+    def test_a_report_based_accusation_never_counts_as_the_photographs(self):
+        records, _ = read_record.parse(
+            [INCONCLUSIVE, ANSWERED, 'examination-label {"id":"ddd444","truth":"GENUINE"}']
+        )
+        summary = read_record.summarise(records, 0)
+        assert summary["agreement"]["genuineAccused"] == 0
+        assert summary["answers"]["genuineAccusedOnReport"] == 1
+        assert summary["answers"]["flagsByCheck"] == {
+            "Bottom Sticker Alignment": {"counterfeit": 0, "genuine": 1}
+        }
+
+
 class TestCommandLine:
     def test_an_empty_log_says_what_a_record_line_looks_like(self, tmp_path, capsys):
         log = tmp_path / "empty.log"

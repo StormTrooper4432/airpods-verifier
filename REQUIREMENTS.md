@@ -51,8 +51,26 @@ The pipeline output must conform to this structure:
   ],
   "next_steps": [
     "Photograph the sticker on the underside of the box - it carries the part number, the model numbers and the serial. (resolves: Model Number Compatibility, Serial Number Format)"
-  ]
+  ],
+  "questions": [
+    {
+      "id": "serial_match",
+      "parameter": "Serial Cross-Match",
+      "prompt": "Open the case and look under the lid. Is that serial the same as the one on the box sticker?",
+      "hint": "Look-alike characters count as the same: 0 and O, 1 and I, 5 and S, 8 and B.",
+      "options": [{"value": "same", "label": "Same"}, {"value": "different", "label": "Different"}, {"value": "cant_tell", "label": "Can't tell"}],
+      "image": null,
+      "image_alt": null
+    }
+  ],
+  "reported": []
 }
+
+`questions` is non-empty only on an INCONCLUSIVE verdict, and lists only the
+checks still open. Answers come back as `BuyerAnswers` (see `schema.py`) and
+can make a check FAIL, never PASS. `reported` names every ledger row an answer
+touched, so a verdict reached on a buyer's report is never counted as one the
+photographs reached.
 
 `source` is rendered under any FAILING check, so a buyer can trace every
 accusation. `next_steps` is derived from which panels were actually photographed

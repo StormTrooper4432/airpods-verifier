@@ -1,0 +1,163 @@
+---
+/**
+ * Questions the photographs could not answer, put to a buyer holding the box.
+ *
+ * The engine chooses and words every question (`report.questions`); this only
+ * draws them. A plain form POST, so it works with scripting off, back to the
+ * same record: `/?job=<id>` re-scores it through the rules with the answers.
+ *
+ * Choice of control is presentation only: a long list (the copyright years)
+ * becomes a select, anything short stays as radios a thumb can hit.
+ */
+import type { Question } from '../data/sheet';
+
+interface Props {
+  questions: Question[];
+  job: string;
+}
+const { questions, job } = Astro.props;
+const LONG_LIST = 6;
+---
+
+<form class="questions" method="POST" action={`/?job=${encodeURIComponent(job)}`}
+      aria-labelledby="questions-h">
+  <h3 id="questions-h" class="section-h">Questions the photographs could not answer</h3>
+  <p class="questions-stand">
+    Answer only with the box and AirPods in front of you. An answer can flag a box; it can
+    never clear one. Every check an answer changes is marked as reported by you.
+  </p>
+
+  <label class="gate">
+    <input type="checkbox" name="has_item" value="yes" required />
+    <span>The box and AirPods are in front of me</span>
+  </label>
+
+  <ol class="asked">
+    {questions.map((q, i) => (
+      <li>
+        <fieldset>
+          {/* The number sits inside the legend: a list marker aligns with the
+              first line box, and a legend is not one, so the marker fell
+              beside the hint instead of the question. */}
+          <legend><span class="q-n" aria-hidden="true">{i + 1}.</span>{q.prompt}</legend>
+          {q.hint && <p class="fine hint">{q.hint}</p>}
+          {q.image && (
+            <img class="reference" src={q.image} alt={q.image_alt ?? ''} loading="lazy" />
+          )}
+          {q.options.length > LONG_LIST ? (
+            <select name={q.id} aria-label={q.prompt}>
+              <option value="">Choose</option>
+              {q.options.map((o) => <option value={o.value}>{o.label}</option>)}
+            </select>
+          ) : (
+            <div class="choices">
+              {q.options.map((o) => (
+                <label class="choice">
+                  <input type="radio" name={q.id} value={o.value} />
+                  <span>{o.label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </fieldset>
+      </li>
+    ))}
+  </ol>
+
+  <button type="submit" class="apply">Apply my answers</button>
+  <p class="fine questions-note">
+    Leave a question blank to skip it. Nothing you choose here is recorded except which
+    questions were answered.
+  </p>
+</form>
+
+<style>
+  .questions {
+    margin-top: calc(var(--u) * 6);
+    padding-top: calc(var(--u) * 3);
+    border-top: 2px solid var(--intaglio);
+  }
+  .questions-stand { margin: 0 0 calc(var(--u) * 2); line-height: calc(var(--u) * 3); }
+
+  .gate {
+    display: flex;
+    gap: calc(var(--u) * 1.5);
+    align-items: center;
+    font-weight: 700;
+    padding: calc(var(--u) * 1.5) 0;
+    min-height: calc(var(--u) * 6);
+  }
+  .gate input { width: 22px; height: 22px; accent-color: var(--ink); flex: none; }
+
+  .asked {
+    list-style: none;
+    margin: calc(var(--u) * 2) 0 0;
+    padding: 0;
+  }
+  .asked > li { margin-bottom: calc(var(--u) * 3); }
+  .q-n {
+    color: var(--intaglio);
+    font-family: var(--narrow);
+    margin-right: var(--u);
+  }
+
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { padding: 0; font-weight: 700; line-height: calc(var(--u) * 3); }
+  .hint { margin: calc(var(--u) * 0.5) 0 0; color: var(--ink-soft); }
+
+  .reference {
+    display: block;
+    max-width: min(100%, 420px);
+    height: auto;
+    margin-top: calc(var(--u) * 1.5);
+    border: 1px solid var(--intaglio-hair);
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--u);
+    margin-top: calc(var(--u) * 1.5);
+  }
+  /* Whole label is the target: a thumb outdoors, not a cursor. */
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--u);
+    min-height: calc(var(--u) * 6);
+    padding: 0 calc(var(--u) * 2);
+    border: 1px solid var(--intaglio-hair);
+    cursor: pointer;
+  }
+  .choice input { width: 18px; height: 18px; accent-color: var(--ink); margin: 0; }
+  .choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+
+  select {
+    margin-top: calc(var(--u) * 1.5);
+    min-height: calc(var(--u) * 6);
+    padding: 0 calc(var(--u) * 1.5);
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+  }
+
+  .apply {
+    font-family: var(--narrow);
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--paper);
+    background: var(--ink);
+    border: 2px solid var(--ink);
+    padding: calc(var(--u) * 1.75) calc(var(--u) * 4);
+    cursor: pointer;
+  }
+  .apply:hover { background: var(--intaglio); border-color: var(--intaglio); }
+  .questions-note { margin-top: calc(var(--u) * 1.5); color: var(--ink-soft); }
+
+  @media print {
+    .questions { display: none; }
+  }
+</style>

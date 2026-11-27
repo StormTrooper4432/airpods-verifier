@@ -4,6 +4,7 @@ import BoxNet from '../components/BoxNet.astro';
 import Ledger from '../components/Ledger.astro';
 import Grade from '../components/Grade.astro';
 import Mark from '../components/Mark.astro';
+import Questions from '../components/Questions.astro';
 import {
   blankLedger,
   plotPanel,
@@ -18,16 +19,20 @@ import {
 import { examine, shotsFrom, ExamineError } from '../lib/examine';
 import { enqueue, lookup, QueueFullError } from '../lib/queue';
 import { callerAddress, claim, refund } from '../lib/limits';
+import { applyAnswers } from '../lib/answers';
 import type { Examination } from '../lib/examine';
 
 let result: Awaited<ReturnType<typeof examine>> | null = null;
 let failure: { problem: string; recovery: string } | null = null;
+/** The record's job, so its questions can be answered against it. */
+let jobId: string | null = null;
 
 /*
  * Three ways in, one queue behind all of them.
  *
  * - `?job=<id>` renders a record the API route already produced, so the
- *   scripted path never has to rebuild this page in the browser.
+ *   scripted path never has to rebuild this page in the browser. A POST to it
+ *   carries the buyer's answers, which re-score that record with no vision call.
  * - POST is the no-script path: it joins the same queue and waits.
  * - Otherwise, a blank record.
  */
@@ -35,7 +40,21 @@ const requestedJob = Astro.url.searchParams.get('job');
 if (requestedJob) {
   const job = lookup<Examination>(requestedJob);
   if (job?.state === 'done' && job.result) {
+    if (Astro.request.method === 'POST') {
+      try {
+        await applyAnswers(job.result, await Astro.request.formData());
+      } catch (err) {
+        failure =
+          err instanceof ExamineError
+            ? { problem: err.message, recovery: err.recovery }
+            : {
+                problem: 'Those answers could not be applied.',
+                recovery: 'The record above still stands. Try again in a moment.',
+              };
+      }
+    }
     result = job.result;
+    jobId = requestedJob;
   } else if (job?.state === 'failed' && job.error) {
     failure = job.error;
   } else if (!job) {
@@ -57,6 +76,7 @@ if (requestedJob) {
     // able to start a second vision call while another is still running.
     result = await new Promise<Examination>((resolve, reject) => {
       const job = enqueue<Examination>(() => examine(shots));
+      jobId = job.id;
       const poll = setInterval(() => {
         const current = lookup<Examination>(job.id);
         if (current?.state === 'done' && current.result) {
@@ -257,11 +277,11 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
       <ol class="steps">
         {result.report.next_steps.map((step) => <li>{step}</li>)}
       </ol>
-    ) : result ? (
+    ) : result && !result.report.questions?.length ? (
       <p class="steps-none">
         Nothing further. Every check that these photographs can answer has been answered.
       </p>
-    ) : (
+    ) : result ? null : (
       <ol class="steps">
         {startHere.map(({ panel, weight }) => (
           <li>
@@ -273,6 +293,9 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
           </li>
         ))}
       </ol>
+    )}
+    {result && jobId && result.report.questions && result.report.questions.length > 0 && (
+      <Questions questions={result.report.questions} job={jobId} />
     )}
   </section>
 
