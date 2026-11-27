@@ -235,11 +235,12 @@ containing counterfeit information.
 | — | Photographed Surfaces | *observation only* | — |
 
 **Serial Cross-Match is the one that can't be cloned around** — and it has never
-once run. Apple prints a serial in four places; the box and case-lid serials must
+run on the corpus. Apple prints a serial in four places; the box and case-lid serials must
 match, and each earbud carries its own. A counterfeiter copying one genuine serial
 passes Apple's lookup but would have to reproduce four consistent serials to pass
 this. On the corpus it is 0 PASS, 0 FAIL, 20 UNKNOWN, because only the box-label
-serial was ever legible. See *Honest limitations*.
+serial was ever legible. It has resolved once outside the corpus, on an owner
+photograph with the case lid filling the frame, and matched. See *Honest limitations*.
 
 ### Identification beyond Pro 2
 

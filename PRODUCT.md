@@ -61,9 +61,10 @@ This is un-paywalled and itemised.
 
 ## Capabilities and Constraints
 
-- **Verifies AirPods Pro 2 only** (Lightning and USB-C). Other AirPods products are
-  *identified by name* and explicitly declined rather than judged.
-- Eight scored rules plus two observation-only ones. Verdicts are `GENUINE`,
+- **Verifies AirPods Pro 2** (Lightning and USB-C) **and AirPods Pro 3** (USB-C only,
+  promoted 2026-09-09 once the owner confirmed its seal type and copyright range). Other
+  AirPods products are *identified by name* and explicitly declined rather than judged.
+- Seven scored rules plus two observation-only ones. Verdicts are `GENUINE`,
   `HIGH_RISK_SUSPECTED`, or `INCONCLUSIVE`; a genuine verdict is capped at 0.95 confidence
   because photographs cannot rule out a cloned serial.
 - Every rule carries a cited source, enforced by tests.

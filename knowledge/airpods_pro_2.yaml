@@ -249,9 +249,11 @@ observed_on_source: owner (domain expert), asked directly and reaffirmed
 # already stated separately that the only AirPods product carrying 2026 is
 # AirPods Max 2, and these agree.
 #
-# Lets a Pro 3 be CONDEMNED on its copyright. Still cannot clear it: Model
-# Number Compatibility is Tier 1 and stays UNKNOWN for a non-Pro-2 product,
-# which forces INCONCLUSIVE whatever the coverage reaches.
+# Lets a Pro 3 be CONDEMNED on its copyright. When this range was added it
+# could not yet be cleared, because Model Number Compatibility stayed UNKNOWN
+# for a non-Pro-2 product. Pro 3 was promoted to a verified variant on
+# 2026-09-09 (model numbers sourced to apple-identify), so a clean Pro 3 can
+# now reach GENUINE.
 other_generation_copyright:
   AirPods Pro 3:
     min: 2025
@@ -964,7 +966,8 @@ serial_format:
 # generation, and is the only one a cloned serial cannot defeat, because a clone
 # still has to agree with three other printings.
 #
-# It has never once run. Across 20 posts:
+# It has never run on the corpus (it has resolved once, on an owner unit - see
+# the case lid record above). Across 20 posts:
 #
 #   box label serial      legible in  7 of 20
 #   case lid serial       legible in  0 of 20
@@ -1413,7 +1416,8 @@ pooling_measurements:
 # photographs.
 
 pending_rules:
-  # IMPLEMENTED as the Serial Cross-Match rule (Tier 1, disqualifying).
+  # IMPLEMENTED as the Serial Cross-Match rule (now Tier 2, moved from Tier 1
+  # so a sealed box, whose case lid cannot be photographed, stays verifiable).
   # The only check here that cannot be defeated by cloning: it asks whether one
   # item's identifiers agree with each other, not whether a serial exists in
   # Apple's records. A counterfeiter copying a genuine serial passes
