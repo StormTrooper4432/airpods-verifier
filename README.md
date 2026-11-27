@@ -418,7 +418,16 @@ so. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%),
 the 60% floor for a verdict is really 75% of what is obtainable — nothing is
 reweighted, because erring toward `INCONCLUSIVE` is the safe direction.
 
-**The corpus is 20 posts.** Every number above rests on that.
+**The corpus is 20 posts, and it no longer exists.** Every number above rests on
+it. The photographs, the cached extractions in `results/` and the owner's
+reference photographs under `knowledge/real_*` were all local by design, and
+were lost with the machine's working copy in November 2026. The figures are
+as last measured on 2026-09-09 and cannot be reproduced from this repository:
+`tools/run_corpus.py --score` has nothing to score, and no rule written since
+has been measured against the corpus. The measurements derived from those
+photographs survive in `knowledge/airpods_pro_2.yaml`; the photographs do not.
+The deployed sheet's anonymous record, labelled through `POST /api/record`, is
+now the only corpus still growing.
 
 ---
 
