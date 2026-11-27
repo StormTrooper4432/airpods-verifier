@@ -114,6 +114,19 @@ other_generations:
     introduced: 2019
     numbers: [A2084, A2083]
     source: apple-identify
+  # AirPods 5, added 2026-11-26 from Apple's page (support.apple.com/en-us/109525),
+  # verified against the raw HTML rather than a summary of it. Apple lists two
+  # sets: one for the plain USB-C case and one for the wireless case, and the
+  # earbuds are not interchangeable between them. Owner, same day: AirPods 5
+  # boxes carry a 2026 copyright.
+  - name: AirPods 5
+    introduced: 2026
+    numbers: [A3531, A3532, A3533]
+    source: apple-identify
+  - name: AirPods 5 with Wireless Charging Case
+    introduced: 2026
+    numbers: [A3439, A3440, A3441]
+    source: apple-identify
   - name: AirPods 4 with Active Noise Cancellation
     introduced: 2024
     numbers: [A3056, A3055, A3057]
@@ -149,6 +162,14 @@ other_generations:
 
 # Charging cases, which carry their own model numbers and years.
 charging_cases:
+  - name: Charging Case for AirPods 5
+    introduced: 2026
+    numbers: [A3530]
+    source: apple-identify
+  - name: Wireless Charging Case for AirPods 5
+    introduced: 2026
+    numbers: [A3529]
+    source: apple-identify
   - name: Wireless Charging Case for AirPods 4 (ANC)
     introduced: 2024
     numbers: [A3059]
@@ -215,8 +236,12 @@ case_serial_suffixes:
 # confirmed counterfeit that fails Typography & Print Quality as well.
 # The `min` values still convict: a box cannot predate its product.
 # OWNER, stated categorically 2026-09-08: NO genuine AirPods Pro 2 box carries
-# a 2026 copyright. The only AirPods product that does is AirPods Max 2, which
-# Apple introduced in 2026. Everything else stops at 2025.
+# a 2026 copyright. At the time the only AirPods product that did was AirPods
+# Max 2, which Apple introduced in 2026. Everything else stops at 2025.
+#
+# OWNER, 2026-11-26: AirPods 5 are new and carry 2026 as well (Apple lists them
+# as introduced 2026). That widens the list of 2026 products; it does not touch
+# the Pro 2 claim, which is about Pro 2 boxes only.
 #
 # This CONVICTS. It is an absence claim, which CLAUDE.md rule 4 warns about, and
 # that objection was put to the owner and reaffirmed - so it stands on the
@@ -246,8 +271,9 @@ observed_on_source: owner (domain expert), asked directly and reaffirmed
 # AirPods Pro 3: floor 2025 from Apple's "Identify your AirPods" (introduced
 # 2025); ceiling 2025 from the owner, asked directly on 2026-09-09 and
 # answering that 2025 is the only year on a genuine Pro 3 box. The owner had
-# already stated separately that the only AirPods product carrying 2026 is
-# AirPods Max 2, and these agree.
+# already stated separately that the only AirPods product carrying 2026 was
+# AirPods Max 2, and these agree. (AirPods 5 joined Max 2 on 2026 on
+# 2026-11-26; neither is a Pro.)
 #
 # Lets a Pro 3 be CONDEMNED on its copyright. When this range was added it
 # could not yet be cleared, because Model Number Compatibility stayed UNKNOWN

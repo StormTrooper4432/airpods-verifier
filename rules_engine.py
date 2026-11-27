@@ -599,7 +599,8 @@ def _rule_copyright_year(extraction: VisionExtraction, variant: str) -> RuleOutc
             f"Copyright year {year} is later than any year that appears on genuine "
             f"{variant} packaging, which stops at {ceiling}. The domain expert states "
             f"categorically that no genuine AirPods Pro 2 box carries a 2026 copyright - "
-            f"the only AirPods product that does is AirPods Max 2, introduced that year. "
+            f"the AirPods products that do are AirPods Max 2 and AirPods 5, both "
+            f"introduced that year. "
             f"Check the year against the box in good light before acting on this: a "
             f"misread digit produces exactly this finding.",
         )

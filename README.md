@@ -244,7 +244,7 @@ photograph with the case lid filling the frame, and matched. See *Honest limitat
 
 ### Identification beyond Pro 2
 
-The knowledge base covers **28 model numbers** across every AirPods product Apple lists,
+The knowledge base covers **44 model numbers** across every AirPods product Apple lists,
 for identification only. Without it, an A-number from another generation is
 indistinguishable from a fabricated one:
 

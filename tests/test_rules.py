@@ -1072,6 +1072,8 @@ class TestChargingCaseIdentification:
     @pytest.mark.parametrize(
         "number, fragment, year",
         [
+            ("A3530", "AirPods 5", 2026),
+            ("A3529", "AirPods 5", 2026),
             ("A3059", "AirPods 4", 2024),
             ("A3058", "AirPods 4", 2024),
             ("A2897", "AirPods 3", 2022),
@@ -1086,6 +1088,38 @@ class TestChargingCaseIdentification:
         entry = OTHER_GENERATIONS[number]
         assert fragment in entry["name"]
         assert entry["introduced"] == year
+
+    @pytest.mark.parametrize(
+        "number, generation",
+        [
+            ("A3531", "AirPods 5"),
+            ("A3532", "AirPods 5"),
+            ("A3533", "AirPods 5"),
+            ("A3439", "AirPods 5 with Wireless Charging Case"),
+            ("A3440", "AirPods 5 with Wireless Charging Case"),
+            ("A3441", "AirPods 5 with Wireless Charging Case"),
+        ],
+    )
+    def test_a_genuine_airpods_5_box_printed_2026_is_named_not_accused(self, number, generation):
+        # Owner, 2026-11-26: AirPods 5 are new and their boxes carry 2026.
+        # Before they were in the knowledge base their numbers read as "matches
+        # no generation known to this tool". That was never an accusation, but
+        # naming the product is the honest answer, and a 2026 box must not trip
+        # the Pro 2 ceiling, which is about Pro 2 boxes only.
+        from rules_engine import OTHER_GENERATIONS
+
+        assert OTHER_GENERATIONS[number]["introduced"] == 2026
+        report = evaluate(make_extraction(extracted_model_number=number, copyright_year=2026))
+        assert status_of(report, "Model Number Compatibility") is EvidenceStatus.UNKNOWN
+        assert generation in detail_of(report, "Model Number Compatibility")
+        assert status_of(report, "Copyright Year Constraint") is not EvidenceStatus.FAIL
+        assert report.summary_verdict is not Verdict.HIGH_RISK_SUSPECTED
+
+    def test_the_pro_2_ceiling_names_every_2026_product_the_owner_has_seen(self):
+        report = evaluate(make_extraction(claimed_model_variant=VARIANT_USB_C, copyright_year=2026))
+        detail = detail_of(report, "Copyright Year Constraint")
+        assert status_of(report, "Copyright Year Constraint") is EvidenceStatus.FAIL
+        assert "AirPods Max 2" in detail and "AirPods 5" in detail
 
     def test_airpods_max_generations_are_separate(self):
         from rules_engine import OTHER_GENERATIONS
