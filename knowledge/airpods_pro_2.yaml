@@ -1490,14 +1490,25 @@ buyer_questions:
     # lettering flags separately, so labelled examinations will show whether
     # they line up with counterfeits.
     source: owner (2026-11-26); owner_indicator_catalogue.incorrect_font
-    # The question is NOT asked until this is set. A web path under
+    # The question is NOT asked while this is null. A web path under
     # web/public/, to a close-up of a GENUINE box's bottom sticker with the
-    # serial and barcode cropped or masked out - it would be the first image
-    # of a real unit to leave the machine (CLAUDE.md rules 8 and 9).
-    reference_image: null
+    # serial and barcodes cropped out - the first image of a real unit to leave
+    # the machine (CLAUDE.md rules 8 and 9), published on the owner's decision.
+    #
+    # PROVENANCE: supplied by the owner on 2026-11-27, a genuine AirPods Pro
+    # (2nd generation) USB-C box, part MTJV3AM/A. Original kept local in
+    # knowledge/real_stickers/IMG_6616.heic. Cropped to the left 1440 of 2677
+    # pixels, which keeps all four language blocks and the part/model block and
+    # drops the (S) Serial line, both barcodes and the regulatory mark; the
+    # right edge of the crop was checked at full resolution for any fragment of
+    # them. Downscaled to 1000px, re-encoded with no metadata. A second photo
+    # supplied alongside it (IMG_6615) is an AirPods 2 sticker and is not used.
+    reference_image: /reference/sticker-lettering.jpg
     reference_alt: >-
-      Close-up of the bottom sticker on a genuine AirPods Pro box, serial
-      removed.
+      Close-up of the bottom sticker on a genuine AirPods Pro (2nd generation)
+      USB-C box: compatibility text in English, French, Japanese and Spanish,
+      then the part number, the origin line and the model numbers. Serial and
+      barcodes cropped out.
 
 pending_rules:
   # IMPLEMENTED as the Serial Cross-Match rule (now Tier 2, moved from Tier 1

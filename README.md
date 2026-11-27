@@ -326,9 +326,11 @@ against a genuine reference photo — over a recommendation to ship it
 record-only first, since every font judgement this project trusted before
 accused a genuine box. Those were all a model reading a photograph, and a
 person holding the box has never been measured either way, so the record
-tallies lettering flags against labelled outcomes to find out. **The lettering
-question is not asked yet**: it needs a close-up of a genuine bottom sticker,
-serial removed, set in `buyer_questions.lettering.reference_image`.
+tallies lettering flags against labelled outcomes to find out. The reference is
+the owner's genuine AirPods Pro 2 USB-C sticker, cropped so the serial line and
+both barcodes are gone — the one photograph of a real unit this project
+publishes, on the owner's decision. Its provenance is recorded under
+`buyer_questions.lettering` in the knowledge base.
 
 ---
 

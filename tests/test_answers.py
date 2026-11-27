@@ -29,6 +29,7 @@ from rules_engine import (
 from schema import BuyerAnswers, EvidenceStatus, Verdict, VisionExtraction
 
 SAMPLES = Path(__file__).parent / "sample_data"
+WEB_PUBLIC = Path(__file__).resolve().parent.parent / "web" / "public"
 
 #: The shape most real listings take: the front of an opened USB-C box and the
 #: case, nothing with fine print on it. No model number, so Tier 1 is open and
@@ -84,13 +85,37 @@ class TestWhatIsAsked:
         assert report.summary_verdict is Verdict.INCONCLUSIVE
         assert question_ids(report) == [
             "serial_match", "seal", "serial_label_space", "copyright_year", "bottom_sticker",
+            "lettering",
         ]
 
-    def test_the_lettering_question_waits_for_a_reference_photograph(self):
-        # Comparing against nothing is a guess. The owner has not supplied the
-        # genuine sticker close-up yet, so the question is not asked at all.
-        assert rules_engine._lettering_reference() is None
+    def test_the_lettering_question_waits_for_a_reference_photograph(self, monkeypatch):
+        # Comparing against nothing is a guess. Without the genuine sticker
+        # close-up the question is not asked, and an answer to it is ignored.
+        monkeypatch.setitem(
+            rules_engine._BUYER_QUESTIONS,
+            "lettering",
+            {**rules_engine._BUYER_QUESTIONS["lettering"], "reference_image": None},
+        )
         assert "lettering" not in question_ids(evaluate(extraction()))
+        report = evaluate(extraction(), answers=told(lettering="different"))
+        assert report.summary_verdict is Verdict.INCONCLUSIVE
+
+    def test_the_shipped_reference_is_a_small_clean_photograph(self):
+        """The first image of a real unit this project publishes. It must exist
+        where the question points, carry no metadata (an iPhone original holds
+        location), and stay light enough not to undo the page-weight work."""
+        from PIL import Image
+
+        reference = rules_engine._lettering_reference()
+        assert reference and reference.startswith("/reference/")
+        path = WEB_PUBLIC / reference.lstrip("/")
+        assert path.exists(), f"the question points at {reference}, which is not in web/public"
+        assert path.stat().st_size < 250_000
+        with Image.open(path) as image:
+            assert image.format == "JPEG"
+            assert len(image.getexif()) == 0, "the published reference carries EXIF"
+            assert "icc_profile" not in image.info and "xmp" not in image.info
+            assert max(image.size) <= 1200
 
     def test_the_lettering_question_carries_its_reference(self, with_reference):
         question = next(q for q in evaluate(extraction()).questions if q.id == "lettering")
