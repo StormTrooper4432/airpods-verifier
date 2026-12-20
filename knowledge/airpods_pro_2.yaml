@@ -1028,6 +1028,29 @@ serial_format:
 # floor where the 2026-09-08 render started confusing O with 0 and 8 with B.
 # Synthetic renders disagree with each other here; a real photograph decides.
 # source: measurement (this repository), 2026-11-27
+#
+# REAL PHOTOGRAPHS DECIDED IT, 2026-12-20: not built, and not needed when the
+# capture guidance is followed. Every case lid photographed close, filling the
+# frame, has been read:
+#
+#   2026-09-08  owner photo, local run          genuine   cross-match PASS
+#   2026-12-20  live sheet, sticker + close lid counterfeit cross-match FAIL
+#   2026-12-20  live sheet, sticker + close lid genuine   cross-match PASS
+#
+# 3 of 3, two of them through the deployed pipeline, and the FAIL is the
+# first counterfeit this check has ever caught: its lid serial did not match
+# its box label. One photographer, three units - it shows the check works on
+# an ordinary phone photo taken as asked, not how often buyers take it so.
+#
+# The zoom pass could only help a lid shot from farther away, which is where
+# the 2026-09-08 render fell below the 18px floor anyway. Reopen it only if the
+# live record shows case_lid_underside in `read` with Serial Cross-Match still
+# in `unresolved` - read_record.py can count exactly that.
+#
+# Both live runs also left Model Number Compatibility unread with the sticker
+# in frame (forecast 16.5, reached 9.5), so the genuine one stayed
+# INCONCLUSIVE. Cause unknown from the record; the photographs were not kept.
+# source: owner's labelled live examinations (bha6r1 F, yo93lq G), 2026-12-20
 
 # WHY THE CASE LID SERIAL IS NEVER READ, measured 2026-09-08.
 #

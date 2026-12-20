@@ -248,8 +248,11 @@ run on the corpus. Apple prints a serial in four places; the box and case-lid se
 match, and each earbud carries its own. A counterfeiter copying one genuine serial
 passes Apple's lookup but would have to reproduce four consistent serials to pass
 this. On the corpus it is 0 PASS, 0 FAIL, 20 UNKNOWN, because only the box-label
-serial was ever legible. It has resolved once outside the corpus, on an owner
-photograph with the case lid filling the frame, and matched. See *Honest limitations*.
+serial was ever legible. Every case lid photographed close since has been read,
+3 of 3: an owner photograph in September that matched, and on 2026-12-20 two
+units through the deployed sheet, a genuine one that matched and a counterfeit
+whose lid disagreed with its box, the first fake this check has caught. See
+*Honest limitations*.
 
 ### Identification beyond Pro 2
 
@@ -398,9 +401,9 @@ mathematically elegant and font-blind at 0.0–0.8% separation).
 languages, regulatory marks, part-number suffix — so content rules don't transfer.
 Typography does not vary, since Apple sets every region in San Francisco.
 
-**The strongest check has never fired.** Serial Cross-Match carries 4.0 of the 19.5
-total and is the only check a cloned serial cannot defeat. Across 20 posts it is 0
-PASS, 0 FAIL, 20 UNKNOWN — the box-label serial was legible 7 times, the case-lid and
+**The strongest check only fires on a close photograph of the lid.** Serial
+Cross-Match carries 4.0 of the 19.5 total and is the only check a cloned serial
+cannot defeat. Across 20 corpus posts it was 0 PASS, 0 FAIL, 20 UNKNOWN — the box-label serial was legible 7 times, the case-lid and
 both earbud serials never:
 
 ```
@@ -414,7 +417,9 @@ The case lid was *in frame* in 7 of those posts, so it is not that people fail t
 photograph it. Measured cause is framing distance: rendered the way the real thing
 looks, a lid filling the frame reads correctly at the pipeline's 1568px downscale,
 and the same lid at arm's length does not read at all. The capture guidance now says
-so. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%), so
+so, and real photographs taken that way have borne it out: 3 of 3 close lids read,
+including the first counterfeit caught (2026-12-20). That is one photographer and
+three units, not a rate. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%), so
 the 60% floor for a verdict is really 75% of what is obtainable — nothing is
 reweighted, because erring toward `INCONCLUSIVE` is the safe direction.
 

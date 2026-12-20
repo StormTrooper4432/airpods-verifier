@@ -503,18 +503,23 @@ def test_the_browser_and_the_engine_give_the_same_capture_instruction(sheet_sour
         assert "close" in engine or "frame" in engine, f"{panel} engine step says nothing about framing"
 
 
-def test_the_about_page_admits_the_strongest_check_has_never_run() -> None:
+def test_the_about_page_admits_the_strongest_check_needs_a_close_photo() -> None:
     """The masthead's claim is qualified; the limitations page must carry the reason.
 
-    Serial Cross-Match is 0 PASS, 0 FAIL, 20 UNKNOWN, and it is the only check a
-    cloned serial cannot defeat — which is exactly what the page's first
-    limitation says Apple's own lookup cannot catch. Leaving that gap unstated
-    while stating the Apple one would be the more flattering half of the truth.
+    Serial Cross-Match was 0 PASS, 0 FAIL, 20 UNKNOWN on the corpus, and it is
+    the only check a cloned serial cannot defeat — which is exactly what the
+    page's first limitation says Apple's own lookup cannot catch. Close lid
+    photographs have since resolved it 3 of 3 (2026-12-20), so the page says it
+    works when you get close; it must still give the corpus figure and the
+    cause, or the flattering half of the truth is all that is left.
     """
     about = (WEB / "src" / "pages" / "about.astro").read_text(encoding="utf-8")
     limits = about[about.index('id="limits-h"') :]
-    assert "never run" in limits or "0 for 20" in limits, (
-        "the limitations list no longer says the serial cross-check has never resolved"
+    assert "0 for 20" in limits, (
+        "the limitations list no longer gives the corpus figure for the serial cross-check"
+    )
+    assert "start, not a rate" in limits, (
+        "the limitations list reports the close-photo results without saying how few"
     )
     assert "arm" in limits and "frame" in limits, (
         "the limitations list no longer gives the measured cause (framing distance)"
