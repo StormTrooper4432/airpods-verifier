@@ -522,6 +522,34 @@ class TestModelFallback:
             ve.extract([photo])
         assert provider.attempted == ["model-a"]
 
+    def test_a_retired_fallback_is_stepped_past(self, photo, scripted):
+        # gemini-4-argon was listed by models.list and retired when probed; a
+        # fallback in the same family can go the same way without notice.
+        provider = scripted({
+            "model-a": "high demand",
+            "model-b": "Model 'model-b' is not available on Gemini: 404 NOT_FOUND",
+        })
+        assert ve.extract([photo]).model == "model-c"
+        assert provider.attempted == ["model-a", "model-b", "model-c"]
+
+    def test_a_retired_last_model_does_not_have_the_last_word(self, photo, scripted):
+        # The buyer is told the actionable thing - try again shortly - not that
+        # a spare model at the end of the chain no longer exists.
+        scripted({
+            "model-a": "model-a is currently experiencing high demand",
+            "model-b": "model-b is currently experiencing high demand",
+            "model-c": "This model models/model-c is no longer available to new users.",
+        })
+        with pytest.raises(ve.VisionExtractionError, match="high demand"):
+            ve.extract([photo])
+
+    def test_a_retired_first_model_still_fails_at_once(self, photo, scripted):
+        # That is the model asked for: a configuration error, not spare capacity.
+        provider = scripted({"model-a": "Model 'model-a' is not available on Gemini: 404"})
+        with pytest.raises(ve.VisionExtractionError, match="not available"):
+            ve.extract([photo])
+        assert provider.attempted == ["model-a"]
+
     def test_exhausting_the_chain_raises_the_last_error(self, photo, scripted):
         provider = scripted({m: "high demand" for m in _ScriptedProvider.fallback_chain})
         with pytest.raises(ve.VisionExtractionError, match="high demand"):
@@ -550,12 +578,17 @@ class TestChainResolution:
             assert provider.fallback_chain[0] == provider.default_model
             assert len(provider.fallback_chain) >= 2
 
-    def test_default_chain_is_lite(self):
+    def test_default_chain_is_lite_first_with_no_full_flash(self):
         # ~500 requests/day per Lite model against ~20 for Flash. Labelled data
         # is the binding constraint, so throughput wins over fine-print quality.
+        # Every Lite model answers before anything else; the helium pair
+        # (2026-12-20) only adds capacity behind them, and full Flash stays out.
         provider = pv.get_provider("gemini")
-        assert all("lite" in m for m in provider.fallback_chain)
-        assert provider.default_model in provider.fallback_chain
+        chain = list(provider.fallback_chain)
+        lite = [m for m in chain if "lite" in m]
+        assert chain[: len(lite)] == lite and "lite" in provider.default_model
+        assert not set(provider.flash_chain) & set(chain)
+        assert chain[len(lite):] == ["gemini-helium", "gemini-4-helium"]
 
     def test_full_flash_is_reachable_when_quality_matters(self):
         provider = pv.get_provider("gemini")
@@ -876,23 +909,34 @@ class TestTheChainCommentMatchesTheChain:
         block = source[:at].rsplit("\n\n", 1)[-1]
         return " ".join(line.strip(" #:") for line in block.splitlines()).lower()
 
-    def test_a_chain_of_lite_models_is_not_described_as_having_none(self):
+    # These used to skip whenever the chain was not all Flash-Lite, which
+    # switched them off the moment the helium pair joined (2026-12-20) - and
+    # the comment above the chain still opened "All Flash-Lite". They now hold
+    # for any chain, and the third catches that exact sentence.
+
+    def test_a_chain_with_lite_models_is_not_described_as_having_none(self):
         chain = pv.GeminiVisionProvider.fallback_chain
-        if not all("lite" in model for model in chain):
-            pytest.skip("the chain is no longer all Flash-Lite")
         comment = self._comment_above("fallback_chain")
-        assert "no flash-lite" not in comment, (
-            "the chain is entirely Flash-Lite and the comment says it contains none"
-        )
+        if any("lite" in model for model in chain):
+            assert "no flash-lite" not in comment, (
+                "the chain contains Flash-Lite and the comment says it contains none"
+            )
 
     def test_the_chain_is_not_claimed_to_be_full_flash(self):
         chain = pv.GeminiVisionProvider.fallback_chain
-        if not all("lite" in model for model in chain):
-            pytest.skip("the chain is no longer all Flash-Lite")
         comment = self._comment_above("fallback_chain")
-        assert "all full flash models" not in comment, (
-            "the chain is entirely Flash-Lite and the comment calls it all full Flash"
-        )
+        if not set(chain) <= set(pv.GeminiVisionProvider.flash_chain):
+            assert "all full flash models" not in comment, (
+                "the chain is not all full Flash and the comment says it is"
+            )
+
+    def test_a_mixed_chain_is_not_claimed_to_be_all_lite(self):
+        chain = pv.GeminiVisionProvider.fallback_chain
+        comment = self._comment_above("fallback_chain")
+        if not all("lite" in model for model in chain):
+            assert "all flash-lite" not in comment, (
+                "the chain holds non-Lite models and the comment calls it all Flash-Lite"
+            )
 
     def test_the_weaker_at_small_print_claim_is_not_reasserted_unsourced(self):
         """It was never measured, and measurement did not support it.

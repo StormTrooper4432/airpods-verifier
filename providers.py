@@ -59,6 +59,16 @@ def is_transient_failure(message: str) -> bool:
 
 _RATE_LIMIT_MARKERS = ("rate limit", "quota", "resource has been exhausted")
 
+#: How a retired model reads, after _explain: "Model 'x' is not available on
+#: Gemini", or Google's own "no longer available to new users".
+_RETIRED_MARKERS = ("is not available on", "no longer available")
+
+
+def is_model_gone(message: str) -> bool:
+    """True when the model itself no longer exists for this account."""
+    lowered = message.lower()
+    return any(marker in lowered for marker in _RETIRED_MARKERS)
+
 
 def is_rate_limited(message: str) -> bool:
     lowered = message.lower()
@@ -334,6 +344,11 @@ GEMINI_FREE_TIER_MODELS = frozenset(
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-flash-lite-latest",
+        # Probed 2026-12-20 on the project's key: both serve this API with
+        # images and the structured schema. Neither is in ANTHROPIC/GEMINI
+        # pricing, so cost reports as unknown rather than invented.
+        "gemini-helium",
+        "gemini-4-helium",
     }
 )
 
@@ -348,6 +363,9 @@ GEMINI_RETIRED_MODELS = frozenset(
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash",
         "gemini-2.0-flash-lite",
+        # 404 "no longer available to new users", probed 2026-12-20. Listed by
+        # models.list all the same, which is why listing is not probing.
+        "gemini-4-argon",
     }
 )
 
@@ -372,8 +390,8 @@ class GeminiVisionProvider:
     #: Override with --model or --allow-flash when accuracy matters more than
     #: volume - e.g. re-extracting a post whose result looks model-limited.
     default_model = "gemini-3.5-flash-lite"
-    #: All Flash-Lite, and that is now a measured choice rather than an
-    #: accident. This comment previously described the chain as containing no
+    #: Flash-Lite first, and that is a measured choice rather than an
+    #: accident; the helium pair behind it is capacity, described below. This comment previously described the chain as containing no
     #: Lite models whatsoever, and warned that quietly falling back to them
     #: would cost accuracy unnoticed - while sitting directly on top of three
     #: Lite models. The chain had been changed and the prose had not, so the
@@ -415,10 +433,34 @@ class GeminiVisionProvider:
     #: against the API with tools/check_models.py - gemini-2.5-flash was in the
     #: docs' free-tier list but returns 404 "no longer available to new users",
     #: so never add a model here without probing it first.
+    #:
+    #: THE HELIUM PAIR, added 2026-12-20 for capacity, not quality. Free-tier
+    #: quota is per model, so two more models are two more daily allowances
+    #: for the deployed sheet, which runs this chain (--lite-only) and hits
+    #: the limit first. They sit AFTER every Lite model, so they only answer
+    #: when Lite is rate-limited or down, and they never displace it.
+    #:
+    #: Measured on the four synthetic AM/A labels in the knowledge base's
+    #: regulatory-marks note, against Lite on the same images: identical
+    #: verdicts 4/4, identical serial, model number, part number and marks.
+    #: Where they differed they followed the prompt more closely - "Unknown"
+    #: variant on a label that never says USB-C, where Lite inferred it from
+    #: the model number against instructions, and no kerning flag on clean
+    #: set type, where Lite raised one twice. Slower: 8-10s a label against
+    #: Lite's ~7s, and 27-46s on a first call. Four synthetic labels, no lid,
+    #: no real photograph - enough for a fallback, not for a default.
+    #:
+    #: Probed alongside and left out: gemini-4-carbon, -hydrogen, -neon and
+    #: both gemini-omni models gave no answer within 60s; gemini-4-argon is
+    #: retired. A model in the same family has already been retired, which is
+    #: why a retired model at the END of the chain now reports the earlier
+    #: rate limit instead of itself (vision_extractor._worth_reporting).
     fallback_chain = (
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite",
         "gemini-flash-lite-latest",
+        "gemini-helium",
+        "gemini-4-helium",
     )
 
     #: The full-Flash family, for when quality matters more than quota.
@@ -442,10 +484,12 @@ class GeminiVisionProvider:
     #: retired for new accounts (404) and deliberately absent.
     extended_fallback_chain = fallback_chain + flash_chain
 
-    #: Lite models only (--lite-only). When the full-Flash family is out of
-    #: daily quota, walking it first costs five failed round-trips per post
-    #: before reaching a model that can answer. This skips straight to what
-    #: still has capacity.
+    #: --lite-only. When the full-Flash family is out of daily quota, walking
+    #: it first costs five failed round-trips per post before reaching a model
+    #: that can answer. This skips straight to what still has capacity. The
+    #: flag predates the helium pair and keeps its name because the deployed
+    #: sheet passes it; what it means is "no full Flash", and the helium pair
+    #: stays in, since their quota is their own.
     lite_only_chain = fallback_chain
 
     def __init__(self, client=None):

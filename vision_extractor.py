@@ -43,6 +43,7 @@ from providers import (
     ProviderResult,
     get_provider,
     is_cooling_down,
+    is_model_gone,
     is_rate_limited,
     is_transient_failure,
     mark_rate_limited,
@@ -309,7 +310,7 @@ def extract(
     instruction = build_instruction(len(images))
     chain = resolve_model_chain(vision_provider, model, fallback, allow_lite, lite_only)
 
-    last_error: ProviderError | None = None
+    errors: list[ProviderError] = []
     for index, candidate in enumerate(chain):
         try:
             return vision_provider.extract(
@@ -320,21 +321,39 @@ def extract(
                 effort=effort,
             )
         except ProviderError as exc:
-            last_error = exc
+            errors.append(exc)
             if is_rate_limited(str(exc)):
                 # Remember this so later posts in a batch skip it outright.
                 mark_rate_limited(candidate)
             is_last = index == len(chain) - 1
             # Only step down for transient trouble. A bad API key or a malformed
-            # image fails identically on every model in the chain.
-            if is_last or not is_transient_failure(str(exc)):
-                raise VisionExtractionError(str(exc)) from exc
+            # image fails identically on every model in the chain. A retired
+            # FALLBACK is stepped past too: it was only ever spare capacity. A
+            # retired first model is a configuration error and surfaces at once.
+            retired_fallback = index > 0 and is_model_gone(str(exc))
+            if is_last or not (is_transient_failure(str(exc)) or retired_fallback):
+                raise VisionExtractionError(str(_worth_reporting(errors))) from exc
             print(
                 f"  {candidate} unavailable ({_first_line(exc)}); falling back to {chain[index + 1]}",
                 file=sys.stderr,
             )
 
-    raise VisionExtractionError(str(last_error))  # pragma: no cover - chain is never empty
+    raise VisionExtractionError(str(errors[-1]))  # pragma: no cover - chain is never empty
+
+
+def _worth_reporting(errors: list[ProviderError]) -> ProviderError:
+    """The error a person can act on, when the whole chain has failed.
+
+    A retired model at the end of the chain would otherwise have the last word:
+    "model not available" where the real story is "rate limited, try again in a
+    minute". The deployed sheet relays this text to the buyer, and only the
+    second one tells them what to do.
+    """
+    if is_model_gone(str(errors[-1])):
+        for earlier in reversed(errors[:-1]):
+            if not is_model_gone(str(earlier)):
+                return earlier
+    return errors[-1]
 
 
 def _first_line(exc: Exception, limit: int = 80) -> str:

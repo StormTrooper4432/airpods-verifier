@@ -129,7 +129,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--lite-only",
         action="store_true",
-        help="Use only Flash-Lite models (when the full-Flash family is out of quota).",
+        help="Skip the full-Flash family (when it is out of quota): Flash-Lite, then the helium fallbacks.",
     )
     parser.add_argument(
         # The flag adds full Flash; it never added Lite. "--allow-lite" is kept
