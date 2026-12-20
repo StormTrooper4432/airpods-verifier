@@ -19,6 +19,7 @@ from rules_engine import (
     MIN_COVERAGE_FOR_VERDICT,
     MINIMUM_COPYRIGHT_YEAR,
     MODEL_NUMBERS,
+    PANEL_REQUESTS,
     RULES,
     evaluate,
     evaluate_dict,
@@ -322,7 +323,10 @@ class TestPackagingSealRule:
         # The common "wrapped means fake" claim is wrong: genuine sealed units
         # do ship wrapped. Coding the blanket rule would accuse real stock.
         report = evaluate(
-            make_extraction(has_plastic_shrinkwrap=True, shrinkwrap_has_pull_tab=True)
+            make_extraction(
+                has_plastic_shrinkwrap=True, shrinkwrap_has_pull_tab=True,
+                visible_panels=["box_bottom_label", "box_side"],
+            )
         )
         assert status_of(report, "Packaging Seal Type") is EvidenceStatus.PASS
         assert report.summary_verdict is not Verdict.HIGH_RISK_SUSPECTED
@@ -341,6 +345,7 @@ class TestPackagingSealRule:
                 has_plastic_shrinkwrap=True,
                 shrinkwrap_has_pull_tab=True,
                 shrinkwrap_looks_shoddy=True,
+                visible_panels=["box_bottom_label", "box_side"],
             )
         )
         assert status_of(report, "Packaging Seal Type") is EvidenceStatus.PASS
@@ -1297,6 +1302,7 @@ class TestSerialCrossMatch:
         sealed = make_extraction(
             serial_case_lid=None, serial_left_earbud=None, serial_right_earbud=None,
             has_plastic_shrinkwrap=True, shrinkwrap_has_pull_tab=True,
+            visible_panels=["box_bottom_label", "box_side"],
         )
         report = evaluate(sealed, GOOD_FONT)
         assert status_of(report, "Serial Cross-Match") is EvidenceStatus.UNKNOWN
@@ -1454,6 +1460,7 @@ class TestVerdictScenarioMatrix:
         verdict, score = self._verdict(
             serial_case_lid=None, serial_left_earbud=None, serial_right_earbud=None,
             has_plastic_shrinkwrap=True, shrinkwrap_has_pull_tab=True,
+            visible_panels=["box_bottom_label", "box_side"],
         )
         assert verdict is Verdict.GENUINE
         assert 0.6 < score < 0.95
@@ -1635,7 +1642,8 @@ class TestProductScopedRules:
 class TestTheTabMustBeVisibleToBeMissing:
     """A tear-strip runs along a side edge. A photograph of the front face
     cannot establish that it is absent, and a model that says so is reporting
-    the limit of its viewpoint rather than a fact about the box.
+    the limit of its viewpoint rather than a fact about the box. Nor can it
+    establish that one is present: since 2026-12-20 the guard runs both ways.
 
     Corpus post 13 was called HIGH RISK on exactly that - three photographs,
     none of them an edge - where the domain expert said inconclusive. It is the
@@ -1682,10 +1690,53 @@ class TestTheTabMustBeVisibleToBeMissing:
         report = evaluate(self._wrapped(["box_top"]))
         assert status_of(report, "Packaging Seal Type") is EvidenceStatus.UNKNOWN
 
-    def test_a_visible_tab_still_passes_without_an_edge_view(self):
-        """Seeing a tab is positive evidence; the guard is only about absence."""
+    def test_a_tab_reported_without_an_edge_view_is_not_a_pass(self):
+        """The guard used to cover absence only, on the reasoning that seeing a
+        tab is positive evidence. Nothing can be seen of a side that is not in
+        frame: a True here is the model filling a field the prompt tells it to
+        leave null, and it bought 3.0 toward GENUINE. Reversed 2026-12-20.
+        """
         report = evaluate(self._wrapped(["box_front"], tab=True))
+        assert status_of(report, "Packaging Seal Type") is EvidenceStatus.UNKNOWN
+        assert "Photograph the side of the box" in detail_of(report, "Packaging Seal Type")
+
+    def test_a_top_view_does_not_clear_either(self):
+        # box_top is not an edge view in either direction (see above).
+        report = evaluate(self._wrapped(["box_top"], tab=True))
+        assert status_of(report, "Packaging Seal Type") is EvidenceStatus.UNKNOWN
+
+    def test_a_tab_seen_from_the_side_still_passes(self):
+        report = evaluate(self._wrapped(["box_front", "box_side"], tab=True))
         assert status_of(report, "Packaging Seal Type") is EvidenceStatus.PASS
+
+    @pytest.mark.parametrize("tab", [True, False, None])
+    def test_the_next_step_asks_for_the_side(self, tab):
+        """A wrapped box's tab is only answerable from the side.
+
+        The rule is answerable from the front of an UNWRAPPED box (paper tabs),
+        so a front photo used to count as "shown" and the advice was to re-shoot
+        it in better light - for every one of these, including the no-tab case
+        that has been gated since post 13.
+        """
+        report = evaluate(self._wrapped(["box_front", "box_bottom_label"], tab=tab))
+        steps = report.next_steps
+        side = [s for s in steps if s.startswith(PANEL_REQUESTS["box_side"])]
+        assert side and "Packaging Seal Type" in side[0]
+        reshoot = [s for s in steps if s.startswith("Re-shoot")]
+        assert not any("Packaging Seal Type" in s for s in reshoot)
+
+    def test_with_the_side_in_frame_an_unread_tab_is_a_reshoot(self):
+        report = evaluate(self._wrapped(["box_front", "box_side"], tab=None))
+        assert not any(s.startswith(PANEL_REQUESTS["box_side"]) for s in report.next_steps)
+        assert any(
+            s.startswith("Re-shoot") and "Packaging Seal Type" in s for s in report.next_steps
+        )
+
+    def test_the_guard_only_ever_withholds(self):
+        # Whatever the viewpoint, a reported tab can never turn into a FAIL.
+        for panels in (["box_front"], ["box_top"], [], ["box_side"]):
+            report = evaluate(self._wrapped(panels, tab=True))
+            assert status_of(report, "Packaging Seal Type") is not EvidenceStatus.FAIL
 
 
 class TestCleanCopyNobodyPhotographedIsNotAPass:

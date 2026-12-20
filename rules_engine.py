@@ -26,7 +26,7 @@ import datetime
 import inspect
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -179,6 +179,13 @@ class RuleOutcome:
 
     status: EvidenceStatus
     detail: str
+    #: Set on an UNKNOWN when the outcome itself knows which viewpoint it
+    #: lacked, and that is narrower than the rule's answerable_from. The seal
+    #: rule can be answered from the front of an unwrapped box, but a WRAPPED
+    #: box's tab question only from the side - and without this the advice for
+    #: a wrapped front-only set was "re-shoot in better light", which no
+    #: amount of light fixes.
+    needs_panels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -368,6 +375,8 @@ def _rule_model_number(extraction: VisionExtraction, variant: str) -> RuleOutcom
 #: nothing measurable: every corpus item failed for a missing tab also carries
 #: box_side, so no verdict changes.
 _PANELS_SHOWING_AN_EDGE = frozenset({"box_side"})
+#: The same set, ordered, for RuleOutcome.needs_panels.
+_EDGE_PANELS: tuple[str, ...] = tuple(sorted(_PANELS_SHOWING_AN_EDGE))
 
 
 #: Products whose retail seal the owner has confirmed directly, so the seal
@@ -433,6 +442,7 @@ def _rule_packaging_seal(extraction: VisionExtraction, variant: str) -> RuleOutc
                     "shows a side edge - which is where the tear-strip runs. Absence from a "
                     "view that could not show it is not a finding. Photograph the side of the "
                     "box and this resolves either way." + shoddy_note,
+                    needs_panels=_EDGE_PANELS,
                 )
             return RuleOutcome(
                 EvidenceStatus.FAIL,
@@ -441,6 +451,24 @@ def _rule_packaging_seal(extraction: VisionExtraction, variant: str) -> RuleOutc
                 "re-sealed after the fact." + shoddy_note,
             )
         if extraction.shrinkwrap_has_pull_tab:
+            # The same viewpoint test, in the clearing direction. Until
+            # 2026-12-20 a tab reported from a front-only set was a PASS, on
+            # the reasoning that seeing one is positive evidence. But nothing
+            # was seen: the tab runs along the side, the prompt asks for null
+            # when no side is visible, and a True with no side in frame is the
+            # model filling the field anyway - the failure that let a lid
+            # serial be copied into the box field and cross-match itself
+            # (2026-11-27). It bought 3.0 toward GENUINE on a viewpoint that
+            # could not support it. Withholds only: never makes a FAIL.
+            if not (set(extraction.visible_panels) & _PANELS_SHOWING_AN_EDGE):
+                return RuleOutcome(
+                    EvidenceStatus.UNKNOWN,
+                    "The box is shrink-wrapped and a pull tab was reported, but no photograph "
+                    "shows a side edge - which is where the tear-strip runs - so the sighting "
+                    "cannot be checked. Photograph the side of the box and this resolves "
+                    "either way." + shoddy_note,
+                    needs_panels=_EDGE_PANELS,
+                )
             return RuleOutcome(
                 EvidenceStatus.PASS,
                 "The box is shrink-wrapped and a side pull tab is present, consistent with "
@@ -452,6 +480,7 @@ def _rule_packaging_seal(extraction: VisionExtraction, variant: str) -> RuleOutc
             "The box was reported as shrink-wrapped, but no side pull tab could be seen either "
             "way. Wrapping alone is not evidence; photograph the box edges to resolve this."
             + shoddy_note,
+            needs_panels=_EDGE_PANELS,
         )
 
     if extraction.has_paper_pull_tabs:
@@ -1687,7 +1716,13 @@ def evaluate(
             # never photographed, or it was and the value still could not be
             # read. Only the first is fixed by taking another photo.
             missing_required = set(rule.requires_panels) - shown
-            if missing_required:
+            if outcome.needs_panels and not (shown & set(outcome.needs_panels)):
+                # The outcome named the surface it was missing: ask for that,
+                # not for whatever else the rule could in general be read from.
+                unanswerable.append(
+                    replace(rule, answerable_from=outcome.needs_panels, requires_panels=())
+                )
+            elif missing_required:
                 unanswerable.append(rule)
             elif rule.answerable_from and not (shown & set(rule.answerable_from)):
                 unanswerable.append(rule)

@@ -83,7 +83,9 @@ These were paid for with false positives on real units. Read before adding a rul
    The subtle form of this bug is a rule concluding from a viewpoint that could
    not support the conclusion, and both directions have now been found in
    shipped rules. A missing pull tab was a FAIL even when no photograph showed
-   a side edge, where the tear-strip runs. "No misspelled text was found" was a
+   a side edge, where the tear-strip runs - and a *present* pull tab was a PASS
+   on the same missing viewpoint, worth 3.0, for three months after the FAIL
+   was gated. "No misspelled text was found" was a
    PASS even when no surface carrying printed copy had been photographed, which
    bought 1.5 of coverage on nothing. Before a rule concludes, ask which panel
    would have had to be in frame for the answer to mean anything.

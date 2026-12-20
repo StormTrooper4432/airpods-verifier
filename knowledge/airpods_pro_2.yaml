@@ -627,6 +627,22 @@ serial_format:
 # edge view before the absence counts moved corpus agreement from 12/20 to
 # 13/20 with no other verdict changing.
 # source: measurement against the expert-labelled corpus, 2026-09-08
+#
+# THE SAME GUARD NOW RUNS THE OTHER WAY, 2026-12-20. A tab REPORTED from a
+# front-only set used to be a PASS worth 3.0, on the reasoning that seeing one
+# is positive evidence. Nothing of a side that is not in frame can be seen: the
+# prompt asks for null there, so a True is the model filling the field anyway,
+# the failure behind the lid serial that cross-matched itself (2026-11-27). It
+# is UNKNOWN now, and only ever withholds. Not measured against a corpus, since
+# there is none; no labelled live record is known to have turned on it. Found
+# while reading the owner's five labelled live examinations, where a genuine
+# box passed the seal with no side photographed - which branch fired the
+# record cannot say, and paper tabs are the likelier one.
+#
+# Fixed alongside: the next step for a wrapped box with no side photographed
+# was "re-shoot in better light", because the rule is answerable from the
+# front of an UNWRAPPED box. It asks for the side now (RuleOutcome.needs_panels).
+# source: CLAUDE.md rule 4; owner's live examinations, 2026-12-20
 # RUN-TO-RUN STABILITY, measured 2026-09-08.
 #
 # A buyer acts on this once, on a phone, with money at stake. If the same
