@@ -451,8 +451,8 @@ class GeminiVisionProvider:
     #: no real photograph - enough for a fallback, not for a default.
     #:
     #: Probed alongside and left out: gemini-4-carbon, -hydrogen, -neon and
-    #: both gemini-omni models gave no answer within 60s; gemini-4-argon is
-    #: retired. A model in the same family has already been retired, which is
+    #: both gemini-omni models gave no answer within 60s (hydrogen again
+    #: within 120s, retried the same day); gemini-4-argon is retired. A model in the same family has already been retired, which is
     #: why a retired model at the END of the chain now reports the earlier
     #: rate limit instead of itself (vision_extractor._worth_reporting).
     fallback_chain = (
