@@ -1039,8 +1039,10 @@ serial_format:
 #
 # 3 of 3, two of them through the deployed pipeline, and the FAIL is the
 # first counterfeit this check has ever caught: its lid serial did not match
-# its box label. One photographer, three units - it shows the check works on
-# an ordinary phone photo taken as asked, not how often buyers take it so.
+# its box label. Three units: the owner's own photograph and two public
+# r/AreMyAirpodsAuthentic posts the owner saved by hand and labelled. It shows
+# the check works on an ordinary phone photo taken close, not how often
+# buyers take one.
 #
 # The zoom pass could only help a lid shot from farther away, which is where
 # the 2026-09-08 render fell below the 18px floor anyway. Reopen it only if the
@@ -1050,7 +1052,8 @@ serial_format:
 # Both live runs also left Model Number Compatibility unread with the sticker
 # in frame (forecast 16.5, reached 9.5), so the genuine one stayed
 # INCONCLUSIVE. Cause unknown from the record; the photographs were not kept.
-# source: owner's labelled live examinations (bha6r1 F, yo93lq G), 2026-12-20
+# source: owner's labelled live examinations (bha6r1 F, yo93lq G) of public
+#   r/AreMyAirpodsAuthentic photographs, 2026-12-20
 
 # WHY THE CASE LID SERIAL IS NEVER READ, measured 2026-09-08.
 #
@@ -1394,7 +1397,7 @@ owner_indicator_catalogue:
         the run stopped at helium's rate limit. Clean renders flatter every
         method, so a model that fails here would fail on photographs too.
 
-        The owner's specifics (2026-12-20): on counterfeits they have handled,
+        The owner's specifics (2026-12-20): on the r/AreMyAirpodsAuthentic counterfeits they have examined,
         the lowercase y's tail runs straight instead of curving at the end, and
         the letters are set very tight. Both are things that can be measured.
           - The y agrees with Apple's own font file: SFNS's y hooks at the
@@ -1415,9 +1418,10 @@ owner_indicator_catalogue:
             genuine units. A ratio of gap to letter height on real
             counterfeits is the measurement. Without real counterfeits it is a
             guess.
-        Blocked on close photographs of counterfeit labels, kept under
-        knowledge/fake, which is now blocked from every vision API in code. Also
-        blocked on knowing which printed word carries a y.
+        Blocked on sharp box-back photographs from settled
+        r/AreMyAirpodsAuthentic posts, saved by hand under corpus/ (gitignored).
+        The y to measure is the one in "Way", in Apple's address on the box back
+        (owner, 2026-12-20).
     - id: serial_label_spacing
       cited: 2
       verdict_when_present: fake

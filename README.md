@@ -250,8 +250,9 @@ passes Apple's lookup but would have to reproduce four consistent serials to pas
 this. On the corpus it is 0 PASS, 0 FAIL, 20 UNKNOWN, because only the box-label
 serial was ever legible. Every case lid photographed close since has been read,
 3 of 3: an owner photograph in September that matched, and on 2026-12-20 two
-units through the deployed sheet, a genuine one that matched and a counterfeit
-whose lid disagreed with its box, the first fake this check has caught. See
+public r/AreMyAirpodsAuthentic posts the owner labelled and ran through the
+deployed sheet, a genuine one that matched and a counterfeit whose lid disagreed
+with its box, the first fake this check has caught. See
 *Honest limitations*.
 
 ### Identification beyond Pro 2
@@ -418,8 +419,8 @@ photograph it. Measured cause is framing distance: rendered the way the real thi
 looks, a lid filling the frame reads correctly at the pipeline's 1568px downscale,
 and the same lid at arm's length does not read at all. The capture guidance now says
 so, and real photographs taken that way have borne it out: 3 of 3 close lids read,
-including the first counterfeit caught (2026-12-20). That is one photographer and
-three units, not a rate. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%), so
+including the first counterfeit caught (2026-12-20). That is three units, two of
+them other people's Reddit photographs labelled by the owner, not a rate. The practical consequence is that coverage tops out at 15.5 of 19.5 (79.5%), so
 the 60% floor for a verdict is really 75% of what is obtainable — nothing is
 reweighted, because erring toward `INCONCLUSIVE` is the safe direction.
 
