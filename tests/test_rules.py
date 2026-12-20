@@ -47,6 +47,7 @@ GENUINE_USB_C = {
     # Box and case agree; each earbud carries its own distinct serial.
     "part_number": "MTJV3AM/A",
     "origin_line": "Assembled in Vietnam",
+    "regulatory_marks": [],
     "serial_case_lid": "H4XQ7K2LMN9P",
     "serial_left_earbud": "GX7RT4PQWZ81",
     "serial_right_earbud": "KM3PD9TLVN52",
@@ -186,6 +187,21 @@ class TestSchemaNormalisation:
         assert make_extraction(visible_spelling_errors="Designd").visible_spelling_errors == [
             "Designd"
         ]
+
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            (["CSA", "  Energy   Verified Only "], ["CSA", "Energy Verified Only"]),
+            (["CE", "CE", "UKCA"], ["CE", "UKCA"]),
+            (["none", "", "N/A", "CE"], ["CE"]),
+            ("CE", ["CE"]),
+            (None, []),
+            # Case is kept: the marks are tabulated as printed.
+            (["ce"], ["ce"]),
+        ],
+    )
+    def test_regulatory_marks_are_normalised(self, raw, expected):
+        assert make_extraction(regulatory_marks=raw).regulatory_marks == expected
 
     def test_extra_fields_are_rejected(self):
         # The LLM must not smuggle a verdict past the extraction boundary.
@@ -1344,6 +1360,26 @@ class TestEvidenceCollectedNotYetRuled:
         import rules_engine
 
         assert "origin_line" not in inspect.getsource(rules_engine)
+
+    @pytest.mark.parametrize("field", ["regulatory_marks", "part_number"])
+    def test_no_rule_reads_the_region_evidence(self, field):
+        # Both are extracted for pending_rules.region_icon_consistency, which
+        # has one genuine box's marks to go on. A rule reading either now would
+        # be an invented region mapping; promoting one has to be deliberate.
+        import inspect
+
+        import rules_engine
+
+        assert field not in inspect.getsource(rules_engine)
+
+    def test_the_region_rules_say_what_they_are_waiting_for(self):
+        # Their blocker used to read "not extracted yet" for six months after
+        # the part number was. It names the evidence now, and must not regress.
+        from rules_engine import KNOWLEDGE
+
+        pending = {r["id"]: r for r in KNOWLEDGE["pending_rules"]}
+        for rule_id in ("part_number_region", "region_icon_consistency"):
+            assert "not extracted yet" not in pending[rule_id]["blocked_on"]
 
     def test_part_numbers_are_recorded_with_their_regions(self):
         from rules_engine import KNOWLEDGE

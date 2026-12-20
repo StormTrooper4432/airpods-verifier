@@ -304,6 +304,35 @@ copyright_years:
 # Collected as EVIDENCE, not yet as a rule. A region-consistency check needs a
 # sourced mapping from region suffix to expected marks, and one CSA sighting on
 # one North American box is not that.
+#
+# THE MARKS ARE EXTRACTED as of 2026-12-20 (VisionExtraction.regulatory_marks),
+# lettered marks only, so this table can grow from a corpus rather than by
+# hand. Measured on four synthetic AM/A labels (serial invented), Gemini 3.5
+# Flash-Lite, the production default, two runs each:
+#
+#   printed on the label           read                         runs
+#   no marks                       []                           2/2
+#   CSA + caption                  CSA Energy Verified Only     2/2
+#   CE, UKCA (on an AM/A label)    CE, UKCA                     2/2
+#   CSA + crossed-out bin          CSA Energy Verified Only     2/2
+#
+# The two that matter: an unmarked label did not come back with the marks a
+# North American box "should" carry, and CE/UKCA were read as printed on an
+# AM/A label rather than corrected to fit its region. Either failure would make
+# every box agree with its own region and the rule meaningless. The bin
+# pictogram was skipped, as asked.
+#
+# Old prompt against new on the same four images: no verdict moved. The first
+# draft of the prompt put the marks' lettering into label_line_texts too, which
+# feeds the San Francisco comparison - logo artwork is not Apple's typeface -
+# so the prompt now excludes it, and the second run matched the old prompt.
+# What still varied (the UPC digits as a label line or not, label bounds by
+# 0.01) varied between runs of the old prompt as well.
+#
+# Synthetic renders flatter an extractor: these marks are plain lettered boxes
+# at a comfortable size. Real marks are smaller and stylised, and nothing here
+# says how often a real one is read.
+# source: measurement (this repository), 2026-12-20
 observed_part_numbers:
   genuine:
     - {part_number: MTJV3AM/A, product: AirPods Pro 2 USB-C, region_suffix: AM/A,
@@ -1274,8 +1303,12 @@ packaging:
 panels:
   box_bottom_label:
     description: Sticker label on the underside carrying part number, model numbers, UPC and serial.
-    expects: [part_number, model_numbers, upc, serial_number]
-    source: community-guide
+    # regulatory_marks added 2026-12-20: the owner's genuine MTJV3AM/A sticker
+    # carries its CSA mark here (regions, AM/A), not only on the back panel.
+    # tools/run_corpus.py reads these lists to tell "no mark read" from "no
+    # surface that carries one was photographed".
+    expects: [part_number, model_numbers, upc, serial_number, regulatory_marks]
+    source: community-guide; owner (regulatory mark on the sticker, genuine unit)
   box_back:
     description: Rear panel with multilingual product description and regulatory marks.
     expects: [copyright_line, regulatory_marks]
@@ -1581,7 +1614,13 @@ pending_rules:
     statement: >-
       The part number suffix encodes region (e.g. AM/A, ZA/A) and should agree
       with the regulatory marks printed on the box.
-    blocked_on: Part number and region marks are not extracted yet.
+    blocked_on: >-
+      Evidence, no longer extraction. The part number has been extracted since
+      2026-09-07 and lettered regulatory marks since 2026-12-20, both as
+      evidence that no rule reads. What is missing is a sourced mapping from
+      region suffix to expected marks, from more than one genuine box per
+      region. The corpus review sheet collects it (tools/run_corpus.py); the
+      deployed sheet's record keeps no extracted text, so it does not.
     source: community-guide
   - id: distinct_serials_per_bud
     statement: >-
@@ -1594,7 +1633,10 @@ pending_rules:
     statement: >-
       The part-number region suffix (ZP/A, AM/A, ZA/A, LL/A) must agree with the
       regulatory icons printed on the box.
-    blocked_on: Part number and regulatory marks are not extracted yet.
+    blocked_on: >-
+      The same evidence as part_number_region. Also: marks without lettering
+      (recycling arrows, bins) are not extracted, so an icon-only difference
+      between regions is invisible to this pipeline.
     source: owner (25 hand-verified listings) + community-guide
   - id: sticker_geometry
     statement: >-

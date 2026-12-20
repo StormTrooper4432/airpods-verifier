@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -31,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from providers import is_transient_failure  # noqa: E402
-from rules_engine import evaluate  # noqa: E402
+from rules_engine import KNOWLEDGE, evaluate  # noqa: E402
 from schema import Verdict, VisionExtraction  # noqa: E402
 from vision_extractor import VisionExtractionError, extract  # noqa: E402
 
@@ -136,6 +137,59 @@ def rescore(record: dict) -> dict:
     return record
 
 
+#: Surfaces that carry regulatory marks, read from the knowledge base's panel
+#: catalogue so there is one list. A mark list from a set that showed none of
+#: them is "not photographed", never "none" - CLAUDE.md rule 4.
+MARK_SURFACES = frozenset(
+    name for name, panel in KNOWLEDGE["panels"].items()
+    if "regulatory_marks" in panel.get("expects", [])
+)
+
+_REGION_SUFFIX = re.compile(r"([A-Z]{2}/A)$")
+
+
+def region_suffix(part_number: str | None) -> str:
+    """The sales-region suffix of a part number: MTJV3AM/A -> AM/A.
+
+    Same shape as knowledge observed_part_numbers.region_suffix, so a corpus
+    row can be copied across as it stands. Empty when there is no part number
+    or it does not end in a region.
+    """
+    match = _REGION_SUFFIX.search(part_number or "")
+    return match.group(1) if match else ""
+
+
+def marks_read(extraction: dict) -> str:
+    """The regulatory marks read, or why there are none to report.
+
+    Evidence for pending_rules.region_icon_consistency, never an input to a
+    rule. Three answers, because two of them are easy to mistake for each
+    other: marks read, a mark-carrying surface in frame with none legible, and
+    no such surface photographed at all.
+    """
+    if not set(extraction.get("visible_panels") or []) & MARK_SURFACES:
+        return "not photographed"
+    marks = extraction.get("regulatory_marks") or []
+    return "; ".join(marks) if marks else "none read"
+
+
+def print_region_evidence(rows: list[dict]) -> None:
+    """Part-number region beside the marks read, per labelled post.
+
+    Not a check. It is the table a region rule is blocked on: which marks
+    genuine boxes of each region carry, from more than one box per region.
+    """
+    seen = [r for r in rows if r.get("region_suffix")]
+    if not seen:
+        return
+    print("\nRegion evidence - observations only, no rule reads these:")
+    print(f"  {'region':<7} {'expert':<20} marks")
+    for row in seen:
+        expert = row["expert_verdict"].strip().upper()
+        print(f"  {row['region_suffix']:<7} {expert:<20} {row.get('regulatory_marks') or '-'}")
+    print("  Genuine rows go into knowledge observed_part_numbers with their marks.")
+
+
 def failed_checks(record: dict) -> str:
     return "; ".join(
         item["parameter"] for item in record.get("ledger", []) if item["status"] == "FAIL"
@@ -157,6 +211,8 @@ def write_review(records: list[dict], out: Path) -> None:
                 "variant": extraction.get("claimed_model_variant") or "",
                 "copyright": extraction.get("copyright_year") or "",
                 "shrinkwrap": extraction.get("has_plastic_shrinkwrap", ""),
+                "region_suffix": region_suffix(extraction.get("part_number")),
+                "regulatory_marks": marks_read(extraction) if extraction else "",
                 "images": record.get("num_images", 0),
                 "title": (record.get("title") or "")[:60],
                 "permalink": record.get("permalink", ""),
@@ -262,6 +318,7 @@ def score(results_dir: Path) -> int:
     if fake_passed:
         print("\n  A fake passed. That is the failure mode that costs someone $200 -")
         print("  investigate those posts before tuning anything else.")
+    print_region_evidence(rows)
     return 0
 
 

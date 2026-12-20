@@ -84,6 +84,55 @@ class TestCaptureGuidanceReflectsWhatWasMeasured:
         assert "close" in rules_engine.PANEL_REQUESTS["earbud"].lower()
 
 
+class TestRegionEvidenceOnTheReviewSheet:
+    """The corpus sheet is where a region-to-marks mapping can come from.
+
+    The deployed record keeps no extracted text, so this is the only place the
+    marks are tabulated. Each row has to say which of three things happened,
+    because "none read" and "never photographed" look alike and mean opposite
+    things to whoever builds the mapping (CLAUDE.md rule 4).
+    """
+
+    @pytest.mark.parametrize(
+        "part_number, expected",
+        [
+            ("MTJV3AM/A", "AM/A"),
+            ("MXP93LL/A", "LL/A"),
+            ("MTJV3", ""),
+            (None, ""),
+        ],
+    )
+    def test_region_suffix(self, part_number, expected):
+        assert run_corpus.region_suffix(part_number) == expected
+
+    def test_marks_read_from_a_label_in_frame(self):
+        extraction = {**_minimal_extraction(), "regulatory_marks": ["CE", "UKCA"]}
+        assert run_corpus.marks_read(extraction) == "CE; UKCA"
+
+    def test_a_label_in_frame_with_no_mark_legible(self):
+        extraction = {**_minimal_extraction(), "regulatory_marks": []}
+        assert run_corpus.marks_read(extraction) == "none read"
+
+    def test_no_surface_carrying_marks_was_photographed(self):
+        extraction = {
+            **_minimal_extraction(),
+            "visible_panels": ["box_front", "case_exterior"],
+            "regulatory_marks": [],
+        }
+        assert run_corpus.marks_read(extraction) == "not photographed"
+
+    def test_the_surfaces_come_from_the_knowledge_base(self):
+        # The owner's genuine sticker carries its mark; the back panel is the
+        # community guide's. One list, in one place.
+        assert run_corpus.MARK_SURFACES == {"box_back", "box_bottom_label"}
+
+    def test_the_review_sheet_carries_both_columns(self, tmp_path):
+        record = run_corpus.rescore({"post_id": "p1", "extraction": _minimal_extraction()})
+        run_corpus.write_review([record], tmp_path)
+        header = (tmp_path / "review.csv").read_text().splitlines()[0].split(",")
+        assert {"region_suffix", "regulatory_marks"} <= set(header)
+
+
 def _minimal_extraction() -> dict:
     """A real fixture, so this does not depend on another test module."""
     return json.loads((ROOT / "tests/sample_data/genuine_usbc.json").read_text())

@@ -27,6 +27,7 @@ VALID_EXTRACTION = {
     "serial_label_literal": "(S) Serial No. H4XQ7K2LMN9P",
     "part_number": "MTJV3AM/A",
     "origin_line": "Assembled in Vietnam",
+    "regulatory_marks": [],
     "serial_case_lid": None,
     "serial_left_earbud": None,
     "serial_right_earbud": None,

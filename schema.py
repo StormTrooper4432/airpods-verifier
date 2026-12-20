@@ -108,6 +108,19 @@ class VisionExtraction(BaseModel):
             "if not legible."
         )
     )
+    # Evidence only, like part_number and origin_line: no rule reads it, and a
+    # test fails if one starts to. An empty list means none was READ, which is
+    # not the same as none printed - whoever tabulates it has to check that a
+    # surface carrying marks was in visible_panels first (CLAUDE.md rule 4).
+    regulatory_marks: list[str] = Field(
+        description=(
+            "Each certification or regulatory mark printed on the packaging that carries "
+            "LETTERING, given as the letters printed in it, plus any caption printed inside the "
+            "mark. Only marks whose lettering is legible in these images - never a mark a box "
+            "from this region would be expected to carry. Symbols with no lettering are skipped. "
+            "Empty list if none is legible."
+        )
+    )
     extracted_serial_number: str | None = Field(
         description=(
             "Serial printed on the BOX LABEL - the sticker on the underside of the box, on the "
@@ -188,7 +201,9 @@ class VisionExtraction(BaseModel):
             "The printed lines inside that label block, transcribed EXACTLY as they appear, in "
             "top-to-bottom order - one string per line, spacing and punctuation preserved. Used "
             "to compare letterform geometry against Apple's typeface, so accuracy of the "
-            "characters matters more than completeness. Empty list if no label is visible."
+            "characters matters more than completeness. Leave out the lettering inside "
+            "regulatory marks - logo artwork, not Apple's typeface; it goes in regulatory_marks. "
+            "Empty list if no label is visible."
         )
     )
     visible_panels: list[PanelName] = Field(
@@ -231,6 +246,30 @@ class VisionExtraction(BaseModel):
         if not isinstance(value, str):
             return value
         return re.sub(r"\s+", " ", value).strip()
+
+    @field_validator("regulatory_marks", mode="before")
+    @classmethod
+    def _normalise_regulatory_marks(cls, value: Any) -> Any:
+        """Drop the ways a model says 'none', collapse spacing, keep one of each.
+
+        Case is preserved: the marks are tabulated as printed, and folding
+        'CE' into 'ce' would only hide a reading worth seeing.
+        """
+        if value is None:
+            return []
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list):
+            return value
+        marks: list[str] = []
+        for item in value:
+            cleaned = _clean_optional_text(item)
+            if not isinstance(cleaned, str):
+                continue
+            cleaned = re.sub(r"\s+", " ", cleaned)
+            if cleaned not in marks:
+                marks.append(cleaned)
+        return marks
 
     @field_validator("serial_case_lid", mode="before")
     @classmethod

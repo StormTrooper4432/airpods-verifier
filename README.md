@@ -521,7 +521,12 @@ web/                Astro front end — the examination record
 ## Roadmap
 
 - Grow the labelled corpus; it has produced every real improvement so far
-- Region ↔ regulatory-mark consistency (data is being collected; not yet enough to rule on)
+- Region ↔ regulatory-mark consistency. The part number and every lettered
+  regulatory mark are now extracted, as evidence no rule reads, and the corpus
+  review sheet tabulates them per post (`region_suffix`, `regulatory_marks`).
+  What is missing is the corpus: one genuine box's marks is not a region
+  mapping. The deployed sheet's record keeps no extracted text, so live
+  examinations add nothing to it
 - Extend verification beyond Pro 2 — the knowledge base is already structured for it
 - ~~Web frontend so the tool is usable from a phone during a meet-up~~ — done
 - A counterfeit label photographed close enough to calibrate the letterform
