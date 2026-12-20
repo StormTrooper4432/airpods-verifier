@@ -1387,6 +1387,16 @@ class TestEvidenceCollectedNotYetRuled:
         for rule_id in ("part_number_region", "region_icon_consistency"):
             assert "not extracted yet" not in pending[rule_id]["blocked_on"]
 
+    def test_the_bud_serial_half_is_not_listed_as_blocked(self):
+        # Serial Cross-Match has failed a repeated bud serial since 2026-09-07.
+        from rules_engine import KNOWLEDGE
+
+        pending = {r["id"]: r for r in KNOWLEDGE["pending_rules"]}
+        blocked = pending["distinct_serials_per_bud"]["blocked_on"]
+        assert "model-number half" in blocked
+        report = evaluate(make_extraction(serial_left_earbud="H4XQ7K2LMN9P"))
+        assert status_of(report, "Serial Cross-Match") is EvidenceStatus.FAIL
+
     def test_part_numbers_are_recorded_with_their_regions(self):
         from rules_engine import KNOWLEDGE
 

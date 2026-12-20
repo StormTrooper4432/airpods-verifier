@@ -1643,7 +1643,13 @@ pending_rules:
       Each earbud carries its own model number and serial, distinct from the
       other bud and from the case. Matching serials across components indicate a
       counterfeit.
-    blocked_on: Extraction of per-component identifiers tagged by panel.
+    # HALF IMPLEMENTED. The serial half has been part of Serial Cross-Match
+    # since 2026-09-07: an earbud serial repeating the case serial, or the
+    # other bud's, is a FAIL. This entry kept saying "blocked on extraction"
+    # for three months after it shipped, as part_number_region did.
+    blocked_on: >-
+      The model-number half only. One model number is extracted per set, not
+      one per bud, so two buds printed with the same A-number are invisible.
     source: owner (25 hand-verified listings)
   - id: region_icon_consistency
     statement: >-
