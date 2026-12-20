@@ -1393,6 +1393,31 @@ owner_indicator_catalogue:
         name a typeface at all is unknown. gemini-4-helium was never measured:
         the run stopped at helium's rate limit. Clean renders flatter every
         method, so a model that fails here would fail on photographs too.
+
+        The owner's specifics (2026-12-20): on counterfeits they have handled,
+        the lowercase y's tail runs straight instead of curving at the end, and
+        the letters are set very tight. Both are things that can be measured.
+          - The y agrees with Apple's own font file: SFNS's y hooks at the
+            bottom, and so do Helvetica's and Arial's, while Verdana's and
+            Tahoma's run straight. So the check only works in one direction. A
+            straight y points to a substitute, but a curved y clears nothing,
+            because the two likeliest substitutes curve as well.
+          - gemini-3.5-flash-lite cannot see it. Asked about every lowercase y
+            on one label in four typefaces, twice each, sent at full resolution
+            (1500x330, where the difference is plainly visible), it answered
+            "curved" for both straight-tailed fonts on every run (0 of 4), and
+            "straight" once for Arial, whose y curves. So the y belongs to local
+            pixel measurement (font_forensics), not to the prompt.
+          - Tight spacing needs the same care. SFNS is itself tighter than
+            Arial, Helvetica and Verdana, so "squished next to a common font"
+            is what genuine looks like. Blur also eats into the gaps between
+            letters, which is how the LLM kerning flag came to fire only on
+            genuine units. A ratio of gap to letter height on real
+            counterfeits is the measurement. Without real counterfeits it is a
+            guess.
+        Blocked on close photographs of counterfeit labels, kept under
+        knowledge/fake, which is now blocked from every vision API in code. Also
+        blocked on knowing which printed word carries a y.
     - id: serial_label_spacing
       cited: 2
       verdict_when_present: fake

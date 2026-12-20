@@ -721,6 +721,17 @@ class TestReferencePhotoProtection:
         with pytest.raises(ve.ReferencePhotoError, match="measured locally"):
             ve.assert_not_reference_photo(photo)
 
+    @pytest.mark.parametrize("parts", [("fake",), ("fake", "box3"), ("fake_stickers",)])
+    def test_counterfeit_reference_photos_are_refused_too(self, tmp_path, parts):
+        # A counterfeit's serial is often a real owner's, cloned. CLAUDE.md
+        # rule 8 promised this folder was blocked in code while it was not.
+        target = tmp_path.joinpath("knowledge", *parts)
+        target.mkdir(parents=True)
+        photo = target / "IMG_0001.JPG"
+        PIL_Image.new("RGB", (40, 40), "white").save(photo)
+        with pytest.raises(ve.ReferencePhotoError, match="Refusing to send"):
+            ve.prepare_images([photo])
+
     def test_ordinary_corpus_photos_are_unaffected(self, photo):
         assert ve.prepare_images([photo])
 

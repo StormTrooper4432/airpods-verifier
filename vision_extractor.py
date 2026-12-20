@@ -105,7 +105,12 @@ class ReferencePhotoError(VisionExtractionError):
 #: Everything the font baseline needs is measured locally with Pillow, so these
 #: never need to leave the machine. This is a hard block rather than a
 #: convention: conventions get forgotten during a refactor.
-PROTECTED_PATH_MARKERS = ("knowledge/real_", "knowledge\\real_")
+#:
+#: knowledge/fake is covered for the same reason. A counterfeit's label often
+#: carries a cloned serial, which is some real owner's genuine one. CLAUDE.md
+#: said this folder was blocked in code for months while only real_* was; it
+#: was caught on 2026-12-20, before any counterfeit photo had been put there.
+PROTECTED_PATH_MARKERS = ("knowledge/real_", "knowledge\\real_", "knowledge/fake", "knowledge\\fake")
 
 
 def assert_not_reference_photo(image_path: Path | str) -> None:
@@ -113,8 +118,9 @@ def assert_not_reference_photo(image_path: Path | str) -> None:
     resolved = str(Path(image_path).resolve()).replace("\\", "/")
     if any(marker.replace("\\", "/") in resolved for marker in PROTECTED_PATH_MARKERS):
         raise ReferencePhotoError(
-            f"Refusing to send {Path(image_path).name} to a vision API: it is a genuine "
-            f"reference photograph under knowledge/real_*, which carries a real serial number. "
+            f"Refusing to send {Path(image_path).name} to a vision API: it is a reference "
+            f"photograph under knowledge/real_* or knowledge/fake, which carries a real serial "
+            f"number (a counterfeit's is often cloned from a genuine unit). "
             f"Reference photographs are measured locally (font_forensics, image_quality) and "
             f"never transmitted."
         )
