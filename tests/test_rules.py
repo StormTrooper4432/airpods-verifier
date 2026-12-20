@@ -549,22 +549,36 @@ class TestTypographyRule:
         assert status_of(report, "Typography & Print Quality") is EvidenceStatus.FAIL
         assert "Designd" in detail and "Califorina" in detail
 
-    def test_kerning_alone_is_not_evidence(self):
-        # Measured 0-for-2 on the labelled corpus: fired standalone only on
-        # genuine units. Blur, compression and angle mimic it.
-        report = evaluate(make_extraction(font_kerning_irregularities=True))
-        assert status_of(report, "Typography & Print Quality") is EvidenceStatus.UNKNOWN
-        assert report.summary_verdict is not Verdict.HIGH_RISK_SUSPECTED
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {},
+            {"visible_spelling_errors": ["Appie", "swalliwed"]},
+            {"visible_spelling_errors": ["Appie"]},
+            {"visible_panels": ["case_lid_underside"]},
+            {"copyright_year": 2026},
+        ],
+    )
+    def test_the_kerning_flag_changes_nothing(self, overrides):
+        # Owner decision, 2026-12-20: font judgement is not evidence. It held
+        # back the typography PASS (0 for 2 on the corpus, firing only on
+        # genuine units), and on clean renders Gemini named Arial as San
+        # Francisco. Flipping the flag must leave every line of the ledger,
+        # and the verdict, exactly as they were.
+        off = evaluate(make_extraction(font_kerning_irregularities=False, **overrides))
+        on = evaluate(make_extraction(font_kerning_irregularities=True, **overrides))
+        assert on.summary_verdict == off.summary_verdict
+        assert on.confidence_score == off.confidence_score
+        assert [(e.parameter, e.status, e.detail) for e in on.evidence_ledger] == [
+            (e.parameter, e.status, e.detail) for e in off.evidence_ledger
+        ]
 
-    def test_kerning_is_still_noted_alongside_a_real_misspelling(self):
-        report = evaluate(
-            make_extraction(
-                font_kerning_irregularities=True,
-                visible_spelling_errors=["Appie", "swalliwed"],
-            )
-        )
-        assert status_of(report, "Typography & Print Quality") is EvidenceStatus.FAIL
-        assert "kerning" in detail_of(report, "Typography & Print Quality")
+    def test_no_rule_reads_the_kerning_flag(self):
+        import inspect
+
+        import rules_engine
+
+        assert "font_kerning_irregularities" not in inspect.getsource(rules_engine)
 
 
 # --------------------------------------------------------------------------- #
@@ -968,7 +982,7 @@ class TestIndicatorCatalogue:
 
         catalogue = KNOWLEDGE["owner_indicator_catalogue"]
         assert catalogue["source"]
-        valid = {"implemented", "partially_implemented", "pending"}
+        valid = {"implemented", "partially_implemented", "pending", "excluded"}
         for indicator in catalogue["indicators"]:
             assert indicator["status"] in valid, indicator["id"]
             assert indicator["verdict_when_present"] in {"real", "fake"}

@@ -73,7 +73,11 @@ These were paid for with false positives on real units. Read before adding a rul
 3. **Subjective visual judgements have produced a false positive every single
    time they were trusted** - kerning irregularity, "shoddy" wrap. Objective
    printed features have held up - misspellings, `(S) Serial` spacing, model
-   numbers.
+   numbers. No model's font judgement is evidence since 2026-12-20. Gemini
+   named Arial as Apple's San Francisco on a clean render, so no rule reads
+   the kerning flag, and a test fails if one starts. The one font check that
+   still counts is a person's: the buyer's lettering comparison, which is the
+   owner's decision of 2026-11-26.
 
 4. **Absence of evidence is never evidence of authenticity - and never
    evidence of forgery either.** An unreadable Tier 1 check forces

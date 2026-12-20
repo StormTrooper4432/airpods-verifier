@@ -925,13 +925,12 @@ def _is_word_shaped(token: str) -> bool:
 
 
 def _rule_typography(extraction: VisionExtraction, variant: str) -> RuleOutcome:
-    kerning_note = (
-        " A kerning or font-weight irregularity was also reported, but that observation is not "
-        "treated as evidence on its own - see below."
-        if extraction.font_kerning_irregularities
-        else ""
-    )
-
+    # Spelling only. The model's kerning judgement is deliberately not read
+    # here, or anywhere (owner decision, 2026-12-20). It used to hold back
+    # this rule's PASS. On the corpus it fired only on genuine units (0 for 2),
+    # and on clean renders Flash-Lite missed Arial and named it San Francisco,
+    # while helium flagged no substitute at all. A judgement that cannot tell
+    # Apple's typeface from Arial must not move a verdict in either direction.
     reported = list(extraction.visible_spelling_errors)
     fragments = [word for word in reported if not _is_word_shaped(word)]
     words = [word for word in reported if _is_word_shaped(word)]
@@ -952,8 +951,7 @@ def _rule_typography(extraction: VisionExtraction, variant: str) -> RuleOutcome:
             f"reported and not charged: reflective print turns a washed-out stroke into a wrong "
             f"letter, and a genuine box has been accused this way. Two or more is a printing "
             f"defect. Re-photograph the printed panels without glare if you want this settled."
-            + fragment_note
-            + kerning_note,
+            + fragment_note,
         )
 
     if real_errors:
@@ -962,8 +960,7 @@ def _rule_typography(extraction: VisionExtraction, variant: str) -> RuleOutcome:
             EvidenceStatus.FAIL,
             f"Misspelled text is printed on the packaging ({listed}). Apple's retail packaging is "
             f"proofed and offset-printed, so printed misspellings indicate a reproduction."
-            + fragment_note
-            + kerning_note,
+            + fragment_note,
         )
 
     if accent_only:
@@ -972,18 +969,7 @@ def _rule_typography(extraction: VisionExtraction, variant: str) -> RuleOutcome:
             EvidenceStatus.UNKNOWN,
             f"The only reported spelling issues ({dropped}) are words that appear on genuine "
             f"packaging and differ solely by missing accents. OCR routinely drops diacritics, so "
-            f"this is treated as a reading artefact rather than a printing defect." + kerning_note,
-        )
-
-    if extraction.font_kerning_irregularities:
-        # Measured 0-for-2 on a labelled corpus: kerning fired standalone only on
-        # genuine units. Photo blur, compression and angle all mimic it, so it is
-        # recorded as an observation and never as a finding.
-        return RuleOutcome(
-            EvidenceStatus.UNKNOWN,
-            "A kerning or font-weight irregularity was reported, but no misspelled text was found. "
-            "Photo blur, compression, and viewing angle reproduce this appearance on genuine "
-            "packaging, so it is recorded as an observation rather than treated as evidence.",
+            f"this is treated as a reading artefact rather than a printing defect.",
         )
 
     # Finding no misspellings in copy nobody photographed is not a pass. The

@@ -1378,12 +1378,19 @@ owner_indicator_catalogue:
     - id: incorrect_font
       cited: 10
       verdict_when_present: fake
-      status: partially_implemented
+      status: excluded
       note: >-
-        By far the most-cited tell. Currently only reachable through
-        font_kerning_irregularities, which measured 0-for-2 on the corpus and no
-        longer fails on its own. Needs a sharper signal than "looks off" before
-        it can be trusted - reference glyph comparison rather than a judgement.
+        By far the most-cited tell, and excluded from evidence by the owner on
+        2026-12-20, because Gemini is not capable of it (measured below). The
+        model's kerning flag measured 0-for-2 on the corpus. It had already
+        stopped failing on its own, and it no longer holds back the typography
+        PASS either: no rule reads it. The Label Typography measurement, local
+        geometry against Apple's font file, stays at weight 0 and never votes.
+        The buyer's lettering comparison (buyer_questions.lettering) is a
+        person's judgement, not a model's, and still FAILs on "different". The
+        2026-12-20 exclusion did not touch it. Bringing a font tell back into
+        the photograph pipeline needs a method that is not a model's
+        judgement, calibrated on real counterfeit labels.
 
         A different model is not that sharper signal (measured 2026-12-20). One
         label (serial invented) was set in San Francisco, Helvetica, Arial and
@@ -1418,7 +1425,8 @@ owner_indicator_catalogue:
             genuine units. A ratio of gap to letter height on real
             counterfeits is the measurement. Without real counterfeits it is a
             guess.
-        Blocked on sharp box-back photographs from settled
+        Parked with the rest of this indicator (owner, 2026-12-20). If it is
+        reopened, it is blocked on sharp box-back photographs from settled
         r/AreMyAirpodsAuthentic posts, saved by hand under corpus/ (gitignored).
         The y to measure is the one in "Way", in Apple's address on the box back
         (owner, 2026-12-20).

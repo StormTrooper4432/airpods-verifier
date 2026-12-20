@@ -212,6 +212,12 @@ class VisionExtraction(BaseModel):
             "identified. Report only what is clearly identifiable."
         )
     )
+    # No rule reads this (owner decision, 2026-12-20: Gemini cannot tell Apple's
+    # typeface from Arial). It is still asked for because it gives the model
+    # somewhere to put "the lettering looks off". Without it, that impression
+    # might land in visible_spelling_errors, which can convict. That reasoning
+    # has not been measured. Dropping the field is a prompt change, and it
+    # waits until a corpus can show whether anything else moves.
     font_kerning_irregularities: bool = Field(
         description="True if letter spacing, weight, or alignment deviates from Apple's print standards."
     )
