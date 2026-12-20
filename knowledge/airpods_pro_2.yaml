@@ -1381,6 +1381,18 @@ owner_indicator_catalogue:
         font_kerning_irregularities, which measured 0-for-2 on the corpus and no
         longer fails on its own. Needs a sharper signal than "looks off" before
         it can be trusted - reference glyph comparison rather than a judgement.
+
+        A different model is not that sharper signal (measured 2026-12-20). One
+        label (serial invented) was set in San Francisco, Helvetica, Arial and
+        Verdana, slightly rotated and blurred, and run through the real pipeline.
+        gemini-3.5-flash-lite raised the kerning flag on Helvetica and Verdana
+        but not on Arial, and when asked outright which typeface Arial was, it
+        answered "San Francisco" - the direction that lets a substitute pass.
+        gemini-helium raised the flag on none of the four. Asked outright, it
+        returned empty text even with 4,000 tokens of room, so whether it can
+        name a typeface at all is unknown. gemini-4-helium was never measured:
+        the run stopped at helium's rate limit. Clean renders flatter every
+        method, so a model that fails here would fail on photographs too.
     - id: serial_label_spacing
       cited: 2
       verdict_when_present: fake
