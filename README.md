@@ -488,6 +488,15 @@ hundreds. No reference images and no judgement about Apple's photography
 required. Measured on the reference set plus synthetic press shots: 30 real
 photographs kept, 4 press shots dropped, no errors either way.
 
+**Reddit, where the original 20 posts came from, is waiting on approval.**
+`tools/fetch_reddit.py` is complete and uses Reddit's OAuth API, but on
+2026-12-20 Reddit refused to create the app it needs, with "Max clients have
+been reached", on an account with no apps of its own. Developers report the
+same message since Reddit stopped self-serve API access. A data access request
+was submitted the same day; until Reddit approves it, nothing can be collected
+there either. Until then the only corpus still growing is the deployed sheet's
+labelled record.
+
 Blind labelling is built in: `results/review.csv` ships with `expert_verdict` blank, and
 `--score` prints a confusion matrix that reports *"fake passed as genuine"* separately
 from *"genuine flagged"* rather than averaging them.
